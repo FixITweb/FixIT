@@ -44,6 +44,8 @@ class ServiceSerializer(serializers.ModelSerializer):
             "longitude",
             "worker"
         ]
+        # Only the ratings endpoint may change this, from real customer reviews.
+        read_only_fields = ["rating"]
 
     def get_worker(self, obj):
         return {
