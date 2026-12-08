@@ -10,11 +10,8 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get(
-    'SECRET_KEY',
-    'django-insecure-6u88ru7m$^-yx1q#96e1xz3z)6+1*x@x11_!--86e0^#0$pn5='
-)
+# No fallback: it signs every login token, so a missing key must stop startup.
+SECRET_KEY = os.environ['SECRET_KEY']
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'False').strip().lower() in {'true', '1', 'yes'}
@@ -138,6 +135,10 @@ REST_FRAMEWORK = {
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(days=1),
+    # Each refresh returns a new refresh token, so anyone who opens the app
+    # at least once every 60 days never has to log in again.
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=60),
+    'ROTATE_REFRESH_TOKENS': True,
 }
 
 AUTH_USER_MODEL = 'fixitapp.User'

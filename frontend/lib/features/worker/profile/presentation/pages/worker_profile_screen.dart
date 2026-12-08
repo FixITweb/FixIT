@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../bloc/worker_profile_bloc.dart';
 import '../bloc/worker_profile_event.dart';
 import '../bloc/worker_profile_state.dart';
@@ -110,7 +109,7 @@ class WorkerProfileView extends StatelessWidget {
                             fontSize: 22, fontWeight: FontWeight.bold),
                       ),
                       subtitle: Text(
-                        "WORKER • Joined ${_formatDate(profile.createdAt)}",
+                        "WORKER â€¢ Joined ${_formatDate(profile.createdAt)}",
                       ),
                     ),
                   ),
@@ -224,9 +223,7 @@ class WorkerProfileView extends StatelessWidget {
                             TextButton(
                               onPressed: () async {
                                 Navigator.pop(context);
-                                final prefs = await SharedPreferences.getInstance();
-                                await prefs.remove('token');
-                                await prefs.remove('role');
+                                await ApiClient.clearSession();
                                 if (!context.mounted) return;
                                 Navigator.pushNamedAndRemoveUntil(
                                   context,

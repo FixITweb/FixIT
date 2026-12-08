@@ -1,7 +1,11 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiClient {
+  // Shared by every ApiClient instance so any 401 can send the user to login.
+  static final navigatorKey = GlobalKey<NavigatorState>();
+
   final Dio _dio;
 
   ApiClient({String? baseUrl})
@@ -16,12 +20,59 @@ class ApiClient {
               "Content-Type": "application/json",
             },
           ),
-        );
+        ) {
+    // Expired access token: get a new one with the refresh token and retry once.
+    _dio.interceptors.add(InterceptorsWrapper(
+      onError: (error, handler) async {
+        final request = error.requestOptions;
+        if (error.response?.statusCode != 401 ||
+            !request.headers.containsKey('Authorization') ||
+            request.extra['retried'] == true ||
+            !await _refreshAccessToken()) {
+          return handler.next(error);
+        }
+        request.headers['Authorization'] = 'Bearer ${await getToken()}';
+        request.extra['retried'] = true;
+        try {
+          handler.resolve(await _dio.fetch(request));
+        } on DioException catch (e) {
+          handler.next(e);
+        }
+      },
+    ));
+  }
+
+  // Shared so several requests failing at once trigger only one refresh.
+  static Future<bool>? _refreshing;
+
+  Future<bool> _refreshAccessToken() =>
+      _refreshing ??= _requestNewTokens().whenComplete(() => _refreshing = null);
+
+  Future<bool> _requestNewTokens() async {
+    final prefs = await SharedPreferences.getInstance();
+    final refresh = prefs.getString('refresh_token');
+    if (refresh == null) return false;
+    try {
+      final res = await _dio.post('auth/refresh/', data: {'refresh': refresh});
+      await saveToken(res.data['access'], refresh: res.data['refresh']);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   //  SAVE TOKEN
-  Future<void> saveToken(String token) async {
+  Future<void> saveToken(String token, {String? refresh}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('token', token);
+    if (refresh != null) await prefs.setString('refresh_token', refresh);
+  }
+
+  static Future<void> clearSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('token');
+    await prefs.remove('refresh_token');
+    await prefs.remove('role');
   }
 
   //  GET TOKEN
@@ -155,6 +206,12 @@ class ApiClient {
 
         case DioExceptionType.badResponse:
           final statusCode = error.response?.statusCode;
+          // Only authenticated calls: a 401 from login (wrong password) must not log out.
+          if (statusCode == 401 &&
+              error.requestOptions.headers.containsKey('Authorization')) {
+            _expireSession();
+            return Exception('Your session has expired. Please log in again.');
+          }
           final responseMessage = _responseMessage(error.response?.data);
           if (responseMessage.isEmpty) {
             return Exception(
@@ -171,6 +228,12 @@ class ApiClient {
       }
     }
     return Exception('Unknown error');
+  }
+
+  Future<void> _expireSession() async {
+    await clearSession();
+    navigatorKey.currentState
+        ?.pushNamedAndRemoveUntil('/login', (route) => false);
   }
 
   String _responseMessage(dynamic data) {

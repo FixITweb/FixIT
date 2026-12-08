@@ -18,7 +18,8 @@ class JobRequestApi {
       'category': category,
       'latitude': latitude,
       'longitude': longitude,
-      if (budget != null && budget > 0) 'budget': budget,
+      // The server requires budget; 0 means "no budget" and is hidden in the list.
+      'budget': budget ?? 0,
     });
     return response.data as Map<String, dynamic>;
   }

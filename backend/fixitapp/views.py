@@ -447,6 +447,7 @@ def create_rating(request):
         customer=request.user,
         service__worker_id=worker_id,
         status='completed',
+        is_rated=False,
     )
 
     if not completed_bookings.exists():

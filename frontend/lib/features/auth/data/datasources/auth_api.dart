@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/endpoints.dart';
 
@@ -27,7 +29,12 @@ class AuthApi {
         throw Exception("Token not found in response");
       }
 
-      await client.saveToken(token);
+      await client.saveToken(token, refresh: data['refresh']);
+      // Saved here so sign-up (which logs in through this call) keeps the role too.
+      if (data['role'] is String) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('role', data['role']);
+      }
 
       return data;
     } catch (e) {

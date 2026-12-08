@@ -67,6 +67,7 @@ class FixITApp extends StatelessWidget {
       child: BlocBuilder<ThemeBloc, ThemeState>(
         builder: (context, themeState) {
           return MaterialApp(
+            navigatorKey: ApiClient.navigatorKey,
             debugShowCheckedModeBanner: false,
             title: 'FixIT',
             theme: themeState.themeData,
