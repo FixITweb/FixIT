@@ -34,7 +34,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<RegisterEvent>((event, emit) async {
       emit(AuthLoading());
       try {
-        final authModel = await repo.register(
+        await repo.register(
           event.username,
           event.password,
           event.role,
@@ -43,17 +43,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           longitude: event.longitude,
         );
 
-        emit(AuthSuccess(authModel.accessToken, event.role));
-      } catch (e) {
-        emit(AuthError(userMessage(e)));
-      }
-    });
-
-    on<ForgotPasswordEvent>((event, emit) async {
-      emit(AuthLoading());
-      try {
-        final message = await repo.forgotPassword(event.email);
-        emit(AuthPasswordResetSent(message));
+        emit(AuthRegistered(event.username, event.role));
       } catch (e) {
         emit(AuthError(userMessage(e)));
       }

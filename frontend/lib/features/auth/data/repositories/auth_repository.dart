@@ -12,8 +12,8 @@ class AuthRepository {
     return AuthModel.fromJson(data);
   }
 
-  //REGISTER
-  Future<AuthModel> register(
+  //REGISTER: creates the account only; the user logs in afterwards.
+  Future<void> register(
     String username,
     String password,
     String role,
@@ -29,11 +29,6 @@ class AuthRepository {
       latitude: latitude,
       longitude: longitude,
     );
-
-    // auto login
-    final loginData = await api.login(username, password);
-
-    return AuthModel.fromJson(loginData);
   }
 
   // PROFILE
@@ -41,10 +36,4 @@ class AuthRepository {
 
   Future<void> updateLocation(double latitude, double longitude) =>
       api.updateProfileLocation(latitude: latitude, longitude: longitude);
-
-  // FORGOT PASSWORD
-  Future<String> forgotPassword(String email) async {
-    final data = await api.forgotPassword(email);
-    return data['message'] ?? 'Reset link sent successfully';
-  }
 }

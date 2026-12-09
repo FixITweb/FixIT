@@ -83,19 +83,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Scaffold(
       body: BlocConsumer<AuthBloc, AuthState>(
         listener: (context, state) {
-          if (state is AuthSuccess) {
+          if (state is AuthRegistered) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Account created successfully!'),
+                content: Text('Account created. Please log in.'),
                 backgroundColor: Colors.green,
               ),
             );
-            if (state.role == 'worker') {
-              Navigator.pushReplacementNamed(
-                  context, '/worker-profession-setup');
-            } else {
-              Navigator.pushReplacementNamed(context, '/customer-home');
-            }
+            // Fresh stack: back from login must not return to the sign-up form.
+            Navigator.pushNamedAndRemoveUntil(
+              context,
+              '/login',
+              (route) => false,
+              arguments: {'username': state.username, 'role': state.role},
+            );
           } else if (state is AuthError) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(

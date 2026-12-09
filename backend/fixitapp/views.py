@@ -553,18 +553,6 @@ def worker_dashboard(request):
     })
 
 @api_view(['POST'])
-def forgot_password(request):
-    """Stub endpoint — Flutter calls auth/forgot-password/ so we must have it.
-    In a real implementation this would send a reset email.
-    """
-    email = request.data.get('email', '').strip()
-    if not email:
-        return Response({"error": "email is required"}, status=400)
-    # Always return success to avoid user enumeration
-    return Response({"message": "If an account exists with that email, a reset link has been sent."})
-
-
-@api_view(['POST'])
 def ai_guide(request):
     user_prompt = request.data.get('user_prompt')
     if not user_prompt:

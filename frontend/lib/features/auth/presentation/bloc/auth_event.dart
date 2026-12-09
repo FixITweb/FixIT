@@ -27,10 +27,4 @@ class RegisterEvent extends AuthEvent {
   });
 }
 
-class ForgotPasswordEvent extends AuthEvent {
-  final String email;
-
-  ForgotPasswordEvent(this.email);
-}
-
 class LogoutEvent extends AuthEvent {}

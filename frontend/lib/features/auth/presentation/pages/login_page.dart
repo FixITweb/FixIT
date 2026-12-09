@@ -19,6 +19,19 @@ class _LoginScreenState extends State<LoginScreen> {
   final passwordController = TextEditingController();
   String loginAs = 'customer';
   bool _isUpdatingLocation = false;
+  // Set when sign-up sent the user here; a new worker still has to set up a profession.
+  bool _justRegistered = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is Map && !_justRegistered) {
+      _justRegistered = true;
+      usernameController.text = args['username'] ?? '';
+      loginAs = args['role'] ?? loginAs;
+    }
+  }
 
   Future<void> _showLocationSettingsDialog() async {
     if (!mounted) return;
@@ -137,7 +150,8 @@ class _LoginScreenState extends State<LoginScreen> {
             _captureAndSaveLocationIfMissing().whenComplete(() {
               if (!mounted) return;
               if (state.role == 'worker') {
-                Navigator.pushReplacementNamed(context, '/worker-home');
+                Navigator.pushReplacementNamed(context,
+                    _justRegistered ? '/worker-profession-setup' : '/worker-home');
               } else {
                 Navigator.pushReplacementNamed(context, '/customer-home');
               }
@@ -262,13 +276,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       Navigator.pushNamed(context, '/register');
                     },
                     child: const Text("Create Account"),
-                  ),
-
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/forgot-password');
-                    },
-                    child: const Text("Forgot Password?"),
                   ),
                 ],
               ),

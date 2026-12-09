@@ -84,17 +84,4 @@ class AuthApi {
     );
     return res.data;
   }
-
-  //  FORGOT PASSWORD
-  Future<Map<String, dynamic>> forgotPassword(String email) async {
-    final res = await client.post(
-      Endpoints.forgotPassword,
-      data: {
-        "email": email,
-      },
-      requireAuth: false,
-    );
-
-    return res.data;
-  }
 }

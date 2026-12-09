@@ -24,71 +24,70 @@ import '../../features/settings/presentation/pages/settings_screen.dart';
 
 class AppRouter {
   static Route<dynamic> generateRoute(RouteSettings settings) {
+    // Pass settings so pages can read their route arguments.
+    Route<dynamic> open(Widget page) =>
+        MaterialPageRoute(settings: settings, builder: (_) => page);
+
     switch (settings.name) {
       case '/':
-        return MaterialPageRoute(builder: (_) => const SplashScreen());
+        return open(const SplashScreen());
       case '/onboarding':
-        return MaterialPageRoute(builder: (_) => const OnboardingScreen());
+        return open(const OnboardingScreen());
       case '/login':
-        return MaterialPageRoute(builder: (_) => const LoginScreen());
+        return open(const LoginScreen());
       case '/register':
-        return MaterialPageRoute(builder: (_) => const RegisterScreen());
+        return open(const RegisterScreen());
       case '/customer-home':
-        return MaterialPageRoute(builder: (_) => const CustomerHomeScreen());
+        return open(const CustomerHomeScreen());
       case '/service-detail':
         final serviceId = settings.arguments as String;
-        return MaterialPageRoute(
-          builder: (_) => ServiceDetailScreen(serviceId: serviceId),
-        );
+        return open(ServiceDetailScreen(serviceId: serviceId));
       case '/create-service':
-        return MaterialPageRoute(builder: (_) => const CreateRequestScreen());
+        return open(const CreateRequestScreen());
       case '/create-request':
-        return MaterialPageRoute(builder: (_) => const CreateRequestScreen());
+        return open(const CreateRequestScreen());
       case '/search':
-        return MaterialPageRoute(builder: (_) => const EnhancedSearchScreen());
+        return open(const EnhancedSearchScreen());
       case '/requests':
-        return MaterialPageRoute(builder: (_) => const RequestsScreen());
+        return open(const RequestsScreen());
       case '/ai-guide':
-        return MaterialPageRoute(builder: (_) => const AIGuideScreen());
+        return open(const AIGuideScreen());
       case '/notifications':
-        return MaterialPageRoute(builder: (_) => const NotificationsScreen());
+        return open(const NotificationsScreen());
       case '/bookings':
-        return MaterialPageRoute(builder: (_) => const BookingsScreen());
+        return open(const BookingsScreen());
       case '/customer-profile':
-        return MaterialPageRoute(builder: (_) => const CustomerProfileScreen());
+        return open(const CustomerProfileScreen());
       case '/worker-onboarding':
-        return MaterialPageRoute(builder: (_) => const WorkerOnboardingScreen());
+        return open(const WorkerOnboardingScreen());
       case '/worker-profession-setup':
-        return MaterialPageRoute(builder: (_) => const WorkerProfessionSetupScreen());
+        return open(const WorkerProfessionSetupScreen());
       case '/worker-home':
-        return MaterialPageRoute(builder: (_) => const worker_home.WorkerDashboardScreen());
+        return open(const worker_home.WorkerDashboardScreen());
       case '/worker-services':
-        return MaterialPageRoute(builder: (_) => const WorkerServicesScreen());
+        return open(const WorkerServicesScreen());
       case '/worker-bookings':
-        return MaterialPageRoute(builder: (_) => const WorkerBookingsScreen());
+        return open(const WorkerBookingsScreen());
       case '/worker-notifications':
-        return MaterialPageRoute(builder: (_) => const WorkerNotificationsScreen());
+        return open(const WorkerNotificationsScreen());
       case '/worker-profile':
-        return MaterialPageRoute(builder: (_) => const WorkerProfileScreen());
+        return open(const WorkerProfileScreen());
       case '/worker-ratings':
         final args = settings.arguments as Map<String, dynamic>?;
-        return MaterialPageRoute(
-          builder: (_) => WorkerRatingsPage(
-            workerId: args?['workerId'] ?? 0,
-            workerName: args?['workerName'] ?? 'Worker',
-            averageRating: args?['averageRating'] ?? 0.0,
-          ),
-        );
+        return open(WorkerRatingsPage(
+          workerId: args?['workerId'] ?? 0,
+          workerName: args?['workerName'] ?? 'Worker',
+          averageRating: args?['averageRating'] ?? 0.0,
+        ));
       case '/settings':
-        return MaterialPageRoute(builder: (_) => const SettingsScreen());
+        return open(const SettingsScreen());
       default:
-        return MaterialPageRoute(
-          builder: (_) => const Scaffold(
-            body: Center(
-              child: Text('Page not found'),
-            ),
+        return open(const Scaffold(
+          body: Center(
+            child: Text('Page not found'),
           ),
-        );
+        ));
     }
   }
 }
+
