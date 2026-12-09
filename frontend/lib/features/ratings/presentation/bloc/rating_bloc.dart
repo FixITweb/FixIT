@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import '../../data/repositories/rating_repository.dart';
 import 'rating_event.dart';
 import 'rating_state.dart';
@@ -24,7 +25,7 @@ class RatingBloc extends Bloc<RatingEvent, RatingState> {
       );
       emit(RatingSuccess(message: result['message']));
     } catch (e) {
-      emit(RatingError(message: e.toString()));
+      emit(RatingError(message: userMessage(e)));
     }
   }
 
@@ -37,7 +38,7 @@ class RatingBloc extends Bloc<RatingEvent, RatingState> {
       final ratings = await repository.getWorkerRatings(event.workerId);
       emit(RatingsLoaded(ratings: ratings));
     } catch (e) {
-      emit(RatingError(message: e.toString()));
+      emit(RatingError(message: userMessage(e)));
     }
   }
 }

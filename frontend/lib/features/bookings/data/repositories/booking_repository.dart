@@ -13,28 +13,12 @@ class BookingRepository {
       .toList();
   }
 
-  Future<bool> createBooking(int serviceId) async {
-    try {
-      await api.createBooking(serviceId);
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
+  Future<void> createBooking(int serviceId) => api.createBooking(serviceId);
 
   Future<BookingModel> updateBooking(int bookingId, String status) async {
     final data = await api.updateBooking(bookingId, status);
     return BookingModel.fromJson(data);
   }
 
-//new
-  Future<bool> deleteBooking(int bookingId) async {
-  try {
-    await api.deleteBooking(bookingId);
-    return true;
-  } catch (e) {
-    print("Delete booking error: $e");
-    return false;
-  }
-}
+  Future<void> deleteBooking(int bookingId) => api.deleteBooking(bookingId);
 }

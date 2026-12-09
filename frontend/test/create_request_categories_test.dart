@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import 'package:frontend/core/network/api_client.dart';
 import 'package:frontend/features/customer/create_request/data/datasources/job_request_api.dart';
 import 'package:frontend/features/customer/create_request/data/repositories/job_request_repository.dart';
@@ -47,7 +48,7 @@ void main() {
 
   test('reports category load failures', () async {
     final bloc =
-        _createBloc(() async => throw Exception('network unavailable'));
+        _createBloc(() async => throw const AppException('network unavailable'));
     final expectation = expectLater(
       bloc.stream,
       emitsInOrder([

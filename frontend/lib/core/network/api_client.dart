@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../error/exceptions.dart';
+
 class ApiClient {
   // Shared by every ApiClient instance so any 401 can send the user to login.
   static final navigatorKey = GlobalKey<NavigatorState>();
@@ -190,44 +192,47 @@ class ApiClient {
     }
   }
 
-  //  ERROR HANDLING
-  Exception _handleError(dynamic error) {
-    if (error is DioException) {
-      switch (error.type) {
-        case DioExceptionType.connectionTimeout:
-          return Exception('Could not connect to the server in time');
-
-        case DioExceptionType.sendTimeout:
-          return Exception('Request timed out while sending to the server');
-
-        case DioExceptionType.receiveTimeout:
-          return Exception(
-              'The server took too long to respond. If this was signup, try logging in before registering again.');
-
-        case DioExceptionType.badResponse:
-          final statusCode = error.response?.statusCode;
-          // Only authenticated calls: a 401 from login (wrong password) must not log out.
-          if (statusCode == 401 &&
-              error.requestOptions.headers.containsKey('Authorization')) {
-            _expireSession();
-            return Exception('Your session has expired. Please log in again.');
-          }
-          final responseMessage = _responseMessage(error.response?.data);
-          if (responseMessage.isEmpty) {
-            return Exception(
-              'Server returned HTTP ${statusCode ?? 'error'}. Please try again later.',
-            );
-          }
-          return Exception('Server error: $statusCode - $responseMessage');
-
-        case DioExceptionType.cancel:
-          return Exception('Request cancelled');
-
-        default:
-          return Exception('Network error: ${error.message}');
-      }
+  //  ERROR HANDLING: every failure becomes one sentence a user can act on.
+  AppException _handleError(dynamic error) {
+    if (error is! DioException) {
+      return const AppException('Something went wrong. Please try again.');
     }
-    return Exception('Unknown error');
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return const AppException(
+            'The server is taking too long to respond. Please try again in a moment.');
+      case DioExceptionType.badResponse:
+        return _statusError(error);
+      default:
+        return const AppException(
+            "Can't reach FixIT. Check your internet connection and try again.");
+    }
+  }
+
+  AppException _statusError(DioException error) {
+    final statusCode = error.response?.statusCode ?? 0;
+    // Only authenticated calls: a 401 from login (wrong password) must not log out.
+    if (statusCode == 401 &&
+        error.requestOptions.headers.containsKey('Authorization')) {
+      _expireSession();
+      return const AppException('Your session has expired. Please log in again.');
+    }
+    // Server-side crashes carry technical text; never show it.
+    if (statusCode >= 500) {
+      return const AppException(
+          'Something went wrong on our side. Please try again later.');
+    }
+    final serverMessage = _responseMessage(error.response?.data);
+    if (serverMessage.isNotEmpty) return AppException(serverMessage);
+    if (statusCode == 403) {
+      return const AppException("You don't have permission to do that.");
+    }
+    if (statusCode == 404) {
+      return const AppException("We couldn't find that. It may have been removed.");
+    }
+    return const AppException('Something went wrong. Please try again.');
   }
 
   Future<void> _expireSession() async {
@@ -236,18 +241,15 @@ class ApiClient {
         ?.pushNamedAndRemoveUntil('/login', (route) => false);
   }
 
+  /// The readable sentence in a 4xx body: {"error": ".."}, {"detail": ".."}
+  /// or a form error such as {"username": ["A user with that username already exists."]}.
   String _responseMessage(dynamic data) {
-    if (data is Map) {
-      final message = data['detail'] ?? data['error'];
-      return message?.toString() ?? data.toString();
+    if (data is Map && data.isNotEmpty) {
+      final value = data['error'] ?? data['detail'] ?? data['message'] ?? data.values.first;
+      return _responseMessage(value);
     }
-
-    if (data is String) {
-      final message = data.trim();
-      if (message.toLowerCase().startsWith('<')) return '';
-      return message;
-    }
-
-    return data?.toString() ?? '';
+    if (data is List && data.isNotEmpty) return _responseMessage(data.first);
+    if (data is String && !data.trimLeft().startsWith('<')) return data.trim();
+    return '';
   }
 }

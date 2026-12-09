@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import 'home_event.dart';
 import 'home_state.dart';
 import '../../../../services/data/repositories/services_repository.dart';
@@ -49,7 +50,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           ));
         }
       } catch (e) {
-        emit(HomeError('Failed to load services: ${e.toString()}'));
+        emit(HomeError(userMessage(e)));
       }
     });
 
@@ -128,7 +129,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           sort: event.sort,
         ));
       } catch (e) {
-        emit(HomeError('Filtering failed: ${e.toString()}'));
+        emit(HomeError(userMessage(e)));
       }
     });
   }

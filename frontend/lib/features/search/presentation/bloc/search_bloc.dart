@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import 'search_event.dart';
 import 'search_state.dart';
 import '../../data/repositories/search_repository.dart';
@@ -43,7 +44,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           categories: categories,
         ));
       } catch (e) {
-        emit(SearchError('Failed to load suggestions: ${e.toString()}'));
+        emit(SearchError(userMessage(e)));
       }
     });
 
@@ -57,7 +58,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           suggestions: searchResult.suggestions,
         ));
       } catch (e) {
-        emit(SearchError('Search failed: ${e.toString()}'));
+        emit(SearchError(userMessage(e)));
       }
     });
 

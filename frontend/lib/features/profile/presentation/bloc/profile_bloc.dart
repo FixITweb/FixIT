@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import 'profile_event.dart';
 import 'profile_state.dart';
 import '../../data/repositories/profile_repository.dart';
@@ -14,7 +15,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         final profile = await repo.getProfile();
         emit(ProfileLoaded(profile));
       } catch (e) {
-        emit(ProfileError('Failed to load profile: ${e.toString()}'));
+        emit(ProfileError(userMessage(e)));
       }
     });
   }

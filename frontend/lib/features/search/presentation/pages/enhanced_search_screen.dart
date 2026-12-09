@@ -103,7 +103,7 @@ class _EnhancedSearchViewState extends State<EnhancedSearchView> {
                 children: [
                   Icon(Icons.error_outline, size: 64, color: Theme.of(context).colorScheme.error),
                   const SizedBox(height: 16),
-                  Text('Error: ${state.message}'),
+                  Text(state.message),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () =>

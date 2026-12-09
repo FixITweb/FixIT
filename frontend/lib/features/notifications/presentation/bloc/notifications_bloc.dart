@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import 'notifications_event.dart';
 import 'notifications_state.dart';
 import '../../data/repositories/notifications_repository.dart';
@@ -13,7 +14,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
         final notifications = await repository.getNotifications();
         emit(NotificationsLoaded(notifications));
       } catch (e) {
-        emit(NotificationsError('Failed to load notifications: ${e.toString()}'));
+        emit(NotificationsError(userMessage(e)));
       }
     });
 
@@ -23,7 +24,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
         // Reload notifications after marking as read
         add(LoadNotifications());
       } catch (e) {
-        emit(NotificationsError('Failed to mark as read: ${e.toString()}'));
+        emit(NotificationsError(userMessage(e)));
       }
     });
 

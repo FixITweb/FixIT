@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import '../../data/repositories/worker_profile_repository.dart';
 import 'worker_profile_event.dart';
 import 'worker_profile_state.dart';
@@ -20,7 +21,7 @@ class WorkerProfileBloc extends Bloc<WorkerProfileEvent, WorkerProfileState> {
       final profile = await repository.getWorkerProfile();
       emit(WorkerProfileLoaded(profile: profile));
     } catch (e) {
-      emit(WorkerProfileError(message: e.toString()));
+      emit(WorkerProfileError(message: userMessage(e)));
     }
   }
 
@@ -32,7 +33,7 @@ class WorkerProfileBloc extends Bloc<WorkerProfileEvent, WorkerProfileState> {
       final profile = await repository.getWorkerProfile();
       emit(WorkerProfileLoaded(profile: profile));
     } catch (e) {
-      emit(WorkerProfileError(message: e.toString()));
+      emit(WorkerProfileError(message: userMessage(e)));
     }
   }
 }

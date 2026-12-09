@@ -2,21 +2,19 @@ import 'dart:async';
 
 import 'package:geolocator/geolocator.dart';
 
-class LocationAccessException implements Exception {
-  final String message;
+import '../error/exceptions.dart';
+
+class LocationAccessException extends AppException {
   final bool openAppSettings;
   final bool openLocationSettings;
 
   const LocationAccessException(
-    this.message, {
+    super.message, {
     this.openAppSettings = false,
     this.openLocationSettings = false,
   });
 
   bool get canOpenSettings => openAppSettings || openLocationSettings;
-
-  @override
-  String toString() => message;
 }
 
 class LocationHelper {

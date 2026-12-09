@@ -64,7 +64,7 @@ class WorkerDashboardView extends StatelessWidget {
                     color: colorScheme.error,
                   ),
                   const SizedBox(height: 16),
-                  Text('Error: ${state.message}'),
+                  Text(state.message),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => context

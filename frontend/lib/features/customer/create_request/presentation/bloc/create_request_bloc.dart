@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import 'create_request_event.dart';
 import 'create_request_state.dart';
 import '../../data/repositories/job_request_repository.dart';
@@ -21,7 +22,7 @@ class CreateRequestBloc extends Bloc<CreateRequestEvent, CreateRequestState> {
           capitalized.isEmpty ? defaultJobRequestCategories : capitalized,
         ));
       } catch (e) {
-        emit(CategoriesLoadFailed(e.toString()));
+        emit(CategoriesLoadFailed(userMessage(e)));
       }
     });
 
@@ -41,7 +42,7 @@ class CreateRequestBloc extends Bloc<CreateRequestEvent, CreateRequestState> {
           'Request posted successfully! You\'ll be notified when matching services are available.',
         ));
       } catch (e) {
-        emit(CreateRequestError('Failed to post request: ${e.toString()}'));
+        emit(CreateRequestError(userMessage(e)));
       }
     });
   }
