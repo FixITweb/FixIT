@@ -85,6 +85,17 @@ class AppTheme {
       scaffoldBackgroundColor:
           isDark ? const Color(0xFF101B1A) : const Color(0xFFF5F8F7),
       textTheme: textTheme,
+      // Opening a screen: Material's fade-and-slide forward; iOS keeps its
+      // native slide so the swipe-back gesture still works.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: brandHeaderColor,
         foregroundColor: Colors.white,
