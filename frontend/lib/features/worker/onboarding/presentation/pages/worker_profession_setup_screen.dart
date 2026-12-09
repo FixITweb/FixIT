@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../../services/data/repositories/services_repository.dart';
 import '../../../../services/data/datasources/services_api.dart';
@@ -240,7 +241,7 @@ class _WorkerProfessionSetupScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to create service: ${e.toString()}'),
+            content: Text(userMessage(e)),
             backgroundColor: Colors.red,
           ),
         );

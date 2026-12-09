@@ -251,7 +251,7 @@ class LocationMapCard extends StatelessWidget {
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open maps: $error')),
+        SnackBar(content: Text('No map app could open this location.')),
       );
     }
   }

@@ -18,7 +18,6 @@ from .views import (
     delete_booking,
     worker_dashboard,
     ai_guide,
-    forgot_password,
 )
 
 urlpatterns = [
@@ -27,7 +26,6 @@ urlpatterns = [
     path('auth/login/', login),
     path('auth/refresh/', TokenRefreshView.as_view()),
     path('auth/profile/', profile),
-    path('auth/forgot-password/', forgot_password),
 
     # SERVICES
     path('services/', services),

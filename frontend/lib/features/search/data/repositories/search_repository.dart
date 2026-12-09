@@ -7,11 +7,7 @@ class SearchRepository {
   SearchRepository(this.api);
 
   Future<SearchResultModel> search(String query) async {
-    try {
-      final data = await api.search(query);
-      return SearchResultModel.fromJson(data);
-    } catch (e) {
-      throw Exception('Search failed: $e');
-    }
+    final data = await api.search(query);
+    return SearchResultModel.fromJson(data);
   }
 }

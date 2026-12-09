@@ -24,71 +24,98 @@ import '../../features/settings/presentation/pages/settings_screen.dart';
 
 class AppRouter {
   static Route<dynamic> generateRoute(RouteSettings settings) {
+    // Screens opened on top of another: themed fade-and-slide forward.
+    Route<dynamic> open(Widget page) =>
+        MaterialPageRoute(settings: settings, builder: (_) => page);
+    // Top-level places (tabs, splash, login): calm cross-fade, no sideways motion.
+    Route<dynamic> swap(Widget page) => _FadeThroughRoute(settings, page);
+
     switch (settings.name) {
       case '/':
-        return MaterialPageRoute(builder: (_) => const SplashScreen());
+        return swap(const SplashScreen());
       case '/onboarding':
-        return MaterialPageRoute(builder: (_) => const OnboardingScreen());
+        return swap(const OnboardingScreen());
       case '/login':
-        return MaterialPageRoute(builder: (_) => const LoginScreen());
+        return swap(const LoginScreen());
       case '/register':
-        return MaterialPageRoute(builder: (_) => const RegisterScreen());
+        return open(const RegisterScreen());
       case '/customer-home':
-        return MaterialPageRoute(builder: (_) => const CustomerHomeScreen());
+        return swap(const CustomerHomeScreen());
       case '/service-detail':
         final serviceId = settings.arguments as String;
-        return MaterialPageRoute(
-          builder: (_) => ServiceDetailScreen(serviceId: serviceId),
-        );
+        return open(ServiceDetailScreen(serviceId: serviceId));
       case '/create-service':
-        return MaterialPageRoute(builder: (_) => const CreateRequestScreen());
+        return open(const CreateRequestScreen());
       case '/create-request':
-        return MaterialPageRoute(builder: (_) => const CreateRequestScreen());
+        return open(const CreateRequestScreen());
       case '/search':
-        return MaterialPageRoute(builder: (_) => const EnhancedSearchScreen());
+        return open(const EnhancedSearchScreen());
       case '/requests':
-        return MaterialPageRoute(builder: (_) => const RequestsScreen());
+        return swap(const RequestsScreen());
       case '/ai-guide':
-        return MaterialPageRoute(builder: (_) => const AIGuideScreen());
+        return swap(const AIGuideScreen());
       case '/notifications':
-        return MaterialPageRoute(builder: (_) => const NotificationsScreen());
+        return open(const NotificationsScreen());
       case '/bookings':
-        return MaterialPageRoute(builder: (_) => const BookingsScreen());
+        return swap(const BookingsScreen());
       case '/customer-profile':
-        return MaterialPageRoute(builder: (_) => const CustomerProfileScreen());
+        return swap(const CustomerProfileScreen());
       case '/worker-onboarding':
-        return MaterialPageRoute(builder: (_) => const WorkerOnboardingScreen());
+        return open(const WorkerOnboardingScreen());
       case '/worker-profession-setup':
-        return MaterialPageRoute(builder: (_) => const WorkerProfessionSetupScreen());
+        return open(const WorkerProfessionSetupScreen());
       case '/worker-home':
-        return MaterialPageRoute(builder: (_) => const worker_home.WorkerDashboardScreen());
+        return swap(const worker_home.WorkerDashboardScreen());
       case '/worker-services':
-        return MaterialPageRoute(builder: (_) => const WorkerServicesScreen());
+        return swap(const WorkerServicesScreen());
       case '/worker-bookings':
-        return MaterialPageRoute(builder: (_) => const WorkerBookingsScreen());
+        return swap(const WorkerBookingsScreen());
       case '/worker-notifications':
-        return MaterialPageRoute(builder: (_) => const WorkerNotificationsScreen());
+        return open(const WorkerNotificationsScreen());
       case '/worker-profile':
-        return MaterialPageRoute(builder: (_) => const WorkerProfileScreen());
+        return swap(const WorkerProfileScreen());
       case '/worker-ratings':
         final args = settings.arguments as Map<String, dynamic>?;
-        return MaterialPageRoute(
-          builder: (_) => WorkerRatingsPage(
-            workerId: args?['workerId'] ?? 0,
-            workerName: args?['workerName'] ?? 'Worker',
-            averageRating: args?['averageRating'] ?? 0.0,
-          ),
-        );
+        return open(WorkerRatingsPage(
+          workerId: args?['workerId'] ?? 0,
+          workerName: args?['workerName'] ?? 'Worker',
+          averageRating: args?['averageRating'] ?? 0.0,
+        ));
       case '/settings':
-        return MaterialPageRoute(builder: (_) => const SettingsScreen());
+        return open(const SettingsScreen());
       default:
-        return MaterialPageRoute(
-          builder: (_) => const Scaffold(
-            body: Center(
-              child: Text('Page not found'),
-            ),
+        return open(const Scaffold(
+          body: Center(
+            child: Text('Page not found'),
           ),
-        );
+        ));
     }
   }
+}
+
+/// Fades the new page in with a slight zoom (0.97 → 1), like Material's
+/// fade-through. Instant when the device asks for reduced motion.
+class _FadeThroughRoute extends PageRouteBuilder<dynamic> {
+  _FadeThroughRoute(RouteSettings settings, Widget page)
+      : super(
+          settings: settings,
+          transitionDuration: const Duration(milliseconds: 280),
+          reverseTransitionDuration: const Duration(milliseconds: 200),
+          pageBuilder: (_, __, ___) => page,
+          transitionsBuilder: (context, animation, _, child) {
+            if (MediaQuery.of(context).disableAnimations) return child;
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: ScaleTransition(
+                scale: Tween(begin: 0.97, end: 1.0).animate(curved),
+                child: child,
+              ),
+            );
+          },
+        );
 }

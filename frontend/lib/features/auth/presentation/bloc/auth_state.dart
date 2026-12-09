@@ -11,14 +11,9 @@ class AuthSuccess extends AuthState {
 }
 
 class AuthRegistered extends AuthState {
-  final String message;
+  final String username;
   final String role;
-  AuthRegistered(this.message, this.role);
-}
-
-class AuthPasswordResetSent extends AuthState {
-  final String message;
-  AuthPasswordResetSent(this.message);
+  AuthRegistered(this.username, this.role);
 }
 
 class AuthError extends AuthState {

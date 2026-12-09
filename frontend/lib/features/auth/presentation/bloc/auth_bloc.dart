@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
 import '../../data/repositories/auth_repository.dart';
@@ -26,14 +27,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
         emit(AuthSuccess(authModel.accessToken, role));
       } catch (e) {
-        emit(AuthError('Login failed: ${e.toString()}'));
+        emit(AuthError(userMessage(e)));
       }
     });
 
     on<RegisterEvent>((event, emit) async {
       emit(AuthLoading());
       try {
-        final authModel = await repo.register(
+        await repo.register(
           event.username,
           event.password,
           event.role,
@@ -42,19 +43,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           longitude: event.longitude,
         );
 
-        emit(AuthSuccess(authModel.accessToken, event.role));
+        emit(AuthRegistered(event.username, event.role));
       } catch (e) {
-        emit(AuthError('Registration failed: ${e.toString()}'));
-      }
-    });
-
-    on<ForgotPasswordEvent>((event, emit) async {
-      emit(AuthLoading());
-      try {
-        final message = await repo.forgotPassword(event.email);
-        emit(AuthPasswordResetSent(message));
-      } catch (e) {
-        emit(AuthError('Password reset failed: ${e.toString()}'));
+        emit(AuthError(userMessage(e)));
       }
     });
 

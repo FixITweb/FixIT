@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import 'worker_services_event.dart';
 import 'worker_services_state.dart';
 import '../../../../services/data/repositories/services_repository.dart';
@@ -23,7 +24,7 @@ class WorkerServicesBloc
       _services = services;
       emit(WorkerServicesLoaded(_services));
     } catch (e) {
-      emit(WorkerServicesError('Failed to load services: $e'));
+      emit(WorkerServicesError(userMessage(e)));
     }
   }
 
@@ -43,7 +44,7 @@ class WorkerServicesBloc
       _services = services;
       emit(WorkerServicesLoaded(_services));
     } catch (e) {
-      emit(WorkerServicesError('Failed to add service: $e'));
+      emit(WorkerServicesError(userMessage(e)));
     }
   }
 
@@ -64,7 +65,7 @@ class WorkerServicesBloc
       _services = services;
       emit(WorkerServicesLoaded(_services));
     } catch (e) {
-      emit(WorkerServicesError('Failed to update service: $e'));
+      emit(WorkerServicesError(userMessage(e)));
     }
   }
 
@@ -77,7 +78,7 @@ class WorkerServicesBloc
       _services = services;
       emit(WorkerServicesLoaded(_services));
     } catch (e) {
-      emit(WorkerServicesError('Failed to delete service: $e'));
+      emit(WorkerServicesError(userMessage(e)));
     }
   }
 }

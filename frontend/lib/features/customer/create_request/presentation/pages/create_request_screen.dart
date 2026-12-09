@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/create_request_bloc.dart';
 import '../bloc/create_request_event.dart';
@@ -84,7 +85,7 @@ class _CreateRequestViewState extends State<CreateRequestView> {
           } else if (state is CreateRequestError) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(' ${state.message}'),
+                content: Text(state.message),
                 backgroundColor: Colors.red,
               ),
             );
@@ -168,7 +169,7 @@ class _CreateRequestViewState extends State<CreateRequestView> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  'Could not load categories: ${state.message}. Using standard options.',
+                                  'Could not load categories. Showing the standard list.',
                                   style: const TextStyle(color: Colors.orange),
                                 ),
                               ),
@@ -288,7 +289,7 @@ class _CreateRequestViewState extends State<CreateRequestView> {
                                           .showSnackBar(
                                         SnackBar(
                                           content:
-                                              Text('📍 Location Error: $e'),
+                                              Text(userMessage(e)),
                                           backgroundColor: Colors.orange,
                                         ),
                                       );

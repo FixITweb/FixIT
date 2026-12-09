@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import '../../data/repositories/worker_dashboard_repository.dart';
 import 'worker_dashboard_event.dart';
 import 'worker_dashboard_state.dart';
@@ -20,7 +21,7 @@ class WorkerDashboardBloc extends Bloc<WorkerDashboardEvent, WorkerDashboardStat
       final dashboard = await repository.getWorkerDashboard();
       emit(WorkerDashboardLoaded(dashboard: dashboard));
     } catch (e) {
-      emit(WorkerDashboardError(message: e.toString()));
+      emit(WorkerDashboardError(message: userMessage(e)));
     }
   }
 
@@ -32,7 +33,7 @@ class WorkerDashboardBloc extends Bloc<WorkerDashboardEvent, WorkerDashboardStat
       final dashboard = await repository.getWorkerDashboard();
       emit(WorkerDashboardLoaded(dashboard: dashboard));
     } catch (e) {
-      emit(WorkerDashboardError(message: e.toString()));
+      emit(WorkerDashboardError(message: userMessage(e)));
     }
   }
 }

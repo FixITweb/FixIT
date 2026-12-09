@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import 'worker_bookings_event.dart';
 import 'worker_bookings_state.dart';
 import '../../data/repositories/worker_bookings_repository.dart';
@@ -13,7 +14,7 @@ class WorkerBookingsBloc extends Bloc<WorkerBookingsEvent, WorkerBookingsState> 
         final bookings = await repository.getWorkerBookings();
         emit(WorkerBookingsLoaded(bookings));
       } catch (e) {
-        emit(WorkerBookingsError('Failed to load bookings: ${e.toString()}'));
+        emit(WorkerBookingsError(userMessage(e)));
       }
     });
 
@@ -23,7 +24,7 @@ class WorkerBookingsBloc extends Bloc<WorkerBookingsEvent, WorkerBookingsState> 
         emit(WorkerBookingUpdated('Booking accepted successfully!'));
         add(LoadWorkerBookings());
       } catch (e) {
-        emit(WorkerBookingsError('Failed to accept booking: ${e.toString()}'));
+        emit(WorkerBookingsError(userMessage(e)));
       }
     });
 
@@ -33,7 +34,7 @@ class WorkerBookingsBloc extends Bloc<WorkerBookingsEvent, WorkerBookingsState> 
         emit(WorkerBookingUpdated('Booking rejected'));
         add(LoadWorkerBookings());
       } catch (e) {
-        emit(WorkerBookingsError('Failed to reject booking: ${e.toString()}'));
+        emit(WorkerBookingsError(userMessage(e)));
       }
     });
 
@@ -43,7 +44,7 @@ class WorkerBookingsBloc extends Bloc<WorkerBookingsEvent, WorkerBookingsState> 
         emit(WorkerBookingUpdated('Booking marked as completed!'));
         add(LoadWorkerBookings());
       } catch (e) {
-        emit(WorkerBookingsError('Failed to complete booking: ${e.toString()}'));
+        emit(WorkerBookingsError(userMessage(e)));
       }
     });
   }

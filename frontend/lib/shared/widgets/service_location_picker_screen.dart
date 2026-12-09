@@ -41,7 +41,7 @@ class _ServiceLocationPickerScreenState
       _showLocationError(error.message, locationError: error);
     } on Exception catch (error) {
       if (!mounted) return;
-      _showLocationError('Could not get your location: $error');
+      _showLocationError('Could not get your location. Try again or pick it on the map.');
     } finally {
       if (mounted) setState(() => _isLocating = false);
     }
@@ -68,7 +68,7 @@ class _ServiceLocationPickerScreenState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not find that place: $error')),
+        SnackBar(content: Text("Couldn't find that place. Try a different name.")),
       );
     }
   }
@@ -97,7 +97,7 @@ class _ServiceLocationPickerScreenState
       _showLocationError('Could not open settings. Please open them manually.');
     } on Exception catch (error) {
       if (!mounted) return;
-      _showLocationError('Could not open settings: $error');
+      _showLocationError('Could not open settings. Please open them manually.');
     }
   }
 

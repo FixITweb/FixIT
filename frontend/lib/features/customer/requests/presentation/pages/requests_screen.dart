@@ -50,7 +50,7 @@ class RequestsView extends StatelessWidget {
                 children: [
                   const Icon(Icons.error_outline, size: 60, color: Colors.red),
                   const SizedBox(height: 16),
-                  Text('Error: ${state.message}'),
+                  Text(state.message),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => context.read<RequestsBloc>().add(LoadRequests()),

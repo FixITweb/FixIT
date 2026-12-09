@@ -44,7 +44,7 @@ class _ServiceLocationSelectorState extends State<ServiceLocationSelector> {
     } on Exception catch (error) {
       if (!mounted) return;
       setState(() {
-        _locationError = 'Could not get your location: $error';
+        _locationError = 'Could not get your location. Try again or pick it on the map.';
       });
     } finally {
       if (mounted) setState(() => _isLocating = false);
@@ -65,7 +65,7 @@ class _ServiceLocationSelectorState extends State<ServiceLocationSelector> {
     } on Exception catch (error) {
       if (!mounted) return;
       setState(() {
-        _locationError = 'Could not open settings: $error';
+        _locationError = 'Could not open settings. Please open them manually.';
         _locationAccessError = null;
       });
     }

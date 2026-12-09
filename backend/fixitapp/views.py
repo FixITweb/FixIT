@@ -55,7 +55,7 @@ def login(request):
             "role": user.role,
         })
 
-    return Response({"error": "Invalid credentials"}, status=400)
+    return Response({"error": "Incorrect username or password."}, status=400)
 
 
 @api_view(['GET', 'PUT'])
@@ -90,7 +90,7 @@ def services(request, service_id=None):
         service = get_object_or_404(Service, id=service_id)
         
         if service.worker != request.user:
-            return Response({"error": "Not allowed"}, status=403)
+            return Response({"error": "You can only change your own services."}, status=403)
 
         active_bookings = Booking.objects.filter(
             service=service,
@@ -113,7 +113,7 @@ def services(request, service_id=None):
         service = get_object_or_404(Service, id=service_id)
         
         if service.worker != request.user:
-            return Response({"error": "Not allowed"}, status=403)
+            return Response({"error": "You can only change your own services."}, status=403)
         
         serializer = ServiceSerializer(service, data=request.data, partial=True)
         if serializer.is_valid():
@@ -123,7 +123,7 @@ def services(request, service_id=None):
 
     if request.method == 'POST':
         if request.user.role != 'worker':
-            return Response({"error": "Only workers can post"}, status=403)
+            return Response({"error": "Only workers can add services."}, status=403)
 
         serializer = ServiceSerializer(data=request.data)
         if serializer.is_valid():
@@ -384,7 +384,7 @@ def update_booking(request, id):
     booking = get_object_or_404(Booking, id=id)
 
     if booking.service.worker != request.user:
-        return Response({"error": "Not allowed"}, status=403)
+        return Response({"error": "Only the worker for this booking can change it."}, status=403)
 
     new_status = request.data.get('status')
 
@@ -414,10 +414,10 @@ def delete_booking(request, id):
     booking = get_object_or_404(Booking, id=id)
 
     if booking.customer != request.user:
-        return Response({"error": "Not allowed"}, status=403)
+        return Response({"error": "You can only cancel your own bookings."}, status=403)
 
     if booking.status == 'accepted':
-        return Response({"error": "Cannot delete accepted booking"}, status=400)
+        return Response({"error": "This booking was already accepted, so it can't be cancelled."}, status=400)
 
     booking.delete()
 
@@ -436,12 +436,12 @@ def create_rating(request):
     review = request.data.get('review', '')
 
     if not worker_id or not rating_value:
-        return Response({"error": "worker_id and rating required"}, status=400)
+        return Response({"error": "Please choose a star rating."}, status=400)
 
     rating_value = float(rating_value)
 
     if rating_value < 1 or rating_value > 5:
-        return Response({"error": "Rating must be 1-5"}, status=400)
+        return Response({"error": "Rating must be between 1 and 5 stars."}, status=400)
 
     completed_bookings = Booking.objects.filter(
         customer=request.user,
@@ -451,7 +451,7 @@ def create_rating(request):
     )
 
     if not completed_bookings.exists():
-        return Response({"error": "No unrated completed jobs"}, status=400)
+        return Response({"error": "You can rate a worker once for each completed job."}, status=400)
 
     booking = completed_bookings.first()
 
@@ -551,18 +551,6 @@ def worker_dashboard(request):
         "completed_bookings": completed_bookings,
         "total_services": total_services,
     })
-
-@api_view(['POST'])
-def forgot_password(request):
-    """Stub endpoint — Flutter calls auth/forgot-password/ so we must have it.
-    In a real implementation this would send a reset email.
-    """
-    email = request.data.get('email', '').strip()
-    if not email:
-        return Response({"error": "email is required"}, status=400)
-    # Always return success to avoid user enumeration
-    return Response({"message": "If an account exists with that email, a reset link has been sent."})
-
 
 @api_view(['POST'])
 def ai_guide(request):

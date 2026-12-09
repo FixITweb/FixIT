@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../../core/error/exceptions.dart';
 import 'service_detail_event.dart';
 import 'service_detail_state.dart';
 import '../../../../services/data/repositories/services_repository.dart';
@@ -23,7 +24,7 @@ class ServiceDetailBloc extends Bloc<ServiceDetailEvent, ServiceDetailState> {
         );
         emit(ServiceDetailLoaded(service));
       } catch (e) {
-        emit(ServiceDetailError('Failed to load service: ${e.toString()}'));
+        emit(ServiceDetailError(userMessage(e)));
       }
     });
 
@@ -35,15 +36,10 @@ class ServiceDetailBloc extends Bloc<ServiceDetailEvent, ServiceDetailState> {
       emit(BookingInProgress(service));
       
       try {
-        final success = await bookingRepository.createBooking(event.serviceId);
-        if (success) {
-          emit(BookingSuccess(service));
-        } else {
-          emit(BookingError('Could not process booking. Please try again.', service));
-          emit(ServiceDetailLoaded(service));
-        }
+        await bookingRepository.createBooking(event.serviceId);
+        emit(BookingSuccess(service));
       } catch (e) {
-        emit(BookingError('Booking failed: ${e.toString()}', service));
+        emit(BookingError(userMessage(e), service));
         emit(ServiceDetailLoaded(service));
       }
     });

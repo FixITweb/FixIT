@@ -19,55 +19,43 @@ class ServiceApi {
     String? date,
     String? sort,
   }) async {
-    try {
-      final queryParams = {
-        if (search != null) "search": search,
-        if (category != null) "category": category,
-        if (minPrice != null) "min_price": minPrice,
-        if (maxPrice != null) "max_price": maxPrice,
-        if (rating != null) "rating": rating,
-        if (lat != null) "lat": lat,
-        if (lng != null) "lng": lng,
-        if (radius != null) "radius": radius,
-        if (date != null) "date": date,
-        if (sort != null) "sort": sort,
-      };
+    final queryParams = {
+      if (search != null) "search": search,
+      if (category != null) "category": category,
+      if (minPrice != null) "min_price": minPrice,
+      if (maxPrice != null) "max_price": maxPrice,
+      if (rating != null) "rating": rating,
+      if (lat != null) "lat": lat,
+      if (lng != null) "lng": lng,
+      if (radius != null) "radius": radius,
+      if (date != null) "date": date,
+      if (sort != null) "sort": sort,
+    };
 
-      final res = await client.get(
-        Endpoints.services,
-        queryParameters: queryParams,
-      );
+    final res = await client.get(
+      Endpoints.services,
+      queryParameters: queryParams,
+    );
 
-      final List data = res.data;
+    final List data = res.data;
 
-      return data.map((e) => ServiceModel.fromJson(e)).toList();
-    } catch (e) {
-      throw Exception("Fetch services failed: $e");
-    }
+    return data.map((e) => ServiceModel.fromJson(e)).toList();
   }
 
   Future<List<ServiceModel>> fetchMyServices() async {
-    try {
-      final res = await client.get(Endpoints.myServices);
-      final List data = res.data;
-      return data.map((e) => ServiceModel.fromJson(e)).toList();
-    } catch (e) {
-      throw Exception("Fetch my services failed: $e");
-    }
+    final res = await client.get(Endpoints.myServices);
+    final List data = res.data;
+    return data.map((e) => ServiceModel.fromJson(e)).toList();
   }
 
   //  FETCH CATEGORIES
   Future<List<String>> fetchCategories() async {
-    try {
-      final res = await client.get(
-        Endpoints.categories,
-        receiveTimeout: const Duration(seconds: 120),
-      );
-      final List data = res.data;
-      return data.map((e) => e.toString()).toList();
-    } catch (e) {
-      throw Exception("Fetch categories failed: $e");
-    }
+    final res = await client.get(
+      Endpoints.categories,
+      receiveTimeout: const Duration(seconds: 120),
+    );
+    final List data = res.data;
+    return data.map((e) => e.toString()).toList();
   }
 
   //  CREATE SERVICE
@@ -79,21 +67,17 @@ class ServiceApi {
     required double latitude,
     required double longitude,
   }) async {
-    try {
-      await client.post(
-        Endpoints.services,
-        data: {
-          "title": title,
-          "description": description,
-          "category": category,
-          "price": price,
-          "latitude": latitude,
-          "longitude": longitude,
-        },
-      );
-    } catch (e) {
-      throw Exception("Create service failed: $e");
-    }
+    await client.post(
+      Endpoints.services,
+      data: {
+        "title": title,
+        "description": description,
+        "category": category,
+        "price": price,
+        "latitude": latitude,
+        "longitude": longitude,
+      },
+    );
   }
 
   // UPDATE SERVICE
@@ -106,29 +90,21 @@ class ServiceApi {
     required double latitude,
     required double longitude,
   }) async {
-    try {
-      await client.put(
-        'services/$id/',
-        data: {
-          "title": title,
-          "description": description,
-          "category": category,
-          "price": price,
-          "latitude": latitude,
-          "longitude": longitude,
-        },
-      );
-    } catch (e) {
-      throw Exception("Update service failed: $e");
-    }
+    await client.put(
+      'services/$id/',
+      data: {
+        "title": title,
+        "description": description,
+        "category": category,
+        "price": price,
+        "latitude": latitude,
+        "longitude": longitude,
+      },
+    );
   }
 
   // DELETE SERVICE
   Future<void> deleteService(int id) async {
-    try {
-      await client.delete('services/$id/');
-    } catch (e) {
-      throw Exception("Delete service failed: $e");
-    }
+    await client.delete('services/$id/');
   }
 }

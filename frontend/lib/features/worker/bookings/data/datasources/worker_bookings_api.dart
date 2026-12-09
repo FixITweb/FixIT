@@ -7,37 +7,29 @@ class WorkerBookingsApi {
   WorkerBookingsApi(this.apiClient);
 
   Future<List<WorkerBookingModel>> getWorkerBookings() async {
-    try {
-      final response = await apiClient.get(
-        'bookings/',
-        requireAuth: true,
-      );
+    final response = await apiClient.get(
+      'bookings/',
+      requireAuth: true,
+    );
 
-      if (response.data is List) {
-        return (response.data as List)
-            .map((json) => WorkerBookingModel.fromJson(json))
-            .toList();
-      }
-      return [];
-    } catch (e) {
-      throw Exception('Failed to load worker bookings: $e');
+    if (response.data is List) {
+      return (response.data as List)
+          .map((json) => WorkerBookingModel.fromJson(json))
+          .toList();
     }
+    return [];
   }
 
   Future<Map<String, dynamic>> updateBookingStatus({
     required int bookingId,
     required String status,
   }) async {
-    try {
-      final response = await apiClient.put(
-        'bookings/$bookingId/',
-        data: {'status': status},
-        requireAuth: true,
-      );
-      return response.data;
-    } catch (e) {
-      throw Exception('Failed to update booking: $e');
-    }
+    final response = await apiClient.put(
+      'bookings/$bookingId/',
+      data: {'status': status},
+      requireAuth: true,
+    );
+    return response.data;
   }
 
   Future<Map<String, dynamic>> acceptBooking(int bookingId) async {

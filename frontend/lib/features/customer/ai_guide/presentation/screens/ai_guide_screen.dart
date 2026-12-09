@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import '../../../../../core/network/api_client.dart';
 import '../../../home/presentation/widgets/bottom_nav.dart';
 
@@ -42,7 +43,7 @@ class _AIGuideScreenState extends State<AIGuideScreen> {
         _showError('Failed to get guide. Please try again.');
       }
     } catch (e) {
-      _showError('Error: ${e.toString()}');
+      _showError(userMessage(e));
     } finally {
       setState(() {
         _isLoading = false;

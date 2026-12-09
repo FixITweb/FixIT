@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/error/exceptions.dart';
 import 'requests_event.dart';
 import 'requests_state.dart';
 import '../../../create_request/data/datasources/job_request_api.dart';
@@ -17,7 +18,7 @@ class RequestsBloc extends Bloc<RequestsEvent, RequestsState> {
         final requests = await _repository.getJobRequests();
         emit(RequestsLoaded(requests));
       } catch (e) {
-        emit(RequestsError(e.toString()));
+        emit(RequestsError(userMessage(e)));
       }
     });
   }
