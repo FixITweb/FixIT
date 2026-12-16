@@ -1,5 +1,6 @@
 import os
 import json
+import logging
 import requests as http_requests
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -30,6 +31,16 @@ from .utils import (
     match_job_request_for_booking,
 )
 from .permissions import IsWorker
+
+logger = logging.getLogger(__name__)
+
+# Which status a worker may move a booking to, from each status.
+BOOKING_TRANSITIONS = {
+    'pending': {'accepted', 'rejected'},
+    'accepted': {'completed', 'rejected'},
+}
+# Customers may remove a booking only before the worker has taken it on.
+CANCELLABLE_BOOKING_STATUSES = {'pending', 'rejected'}
 
 @api_view(['POST'])
 def register(request):
@@ -391,6 +402,11 @@ def update_booking(request, id):
     if new_status not in ['accepted', 'completed', 'rejected']:
         return Response({"error": "Invalid status"}, status=400)
 
+    if new_status not in BOOKING_TRANSITIONS.get(booking.status, set()):
+        return Response({
+            "error": f"A {booking.status} booking can't be marked {new_status}."
+        }, status=400)
+
     booking.status = new_status
     booking.save()
 
@@ -416,8 +432,10 @@ def delete_booking(request, id):
     if booking.customer != request.user:
         return Response({"error": "You can only cancel your own bookings."}, status=403)
 
-    if booking.status == 'accepted':
-        return Response({"error": "This booking was already accepted, so it can't be cancelled."}, status=400)
+    if booking.status not in CANCELLABLE_BOOKING_STATUSES:
+        return Response({
+            "error": f"This booking was already {booking.status}, so it can't be cancelled."
+        }, status=400)
 
     booking.delete()
 
@@ -438,7 +456,11 @@ def create_rating(request):
     if not worker_id or not rating_value:
         return Response({"error": "Please choose a star rating."}, status=400)
 
-    rating_value = float(rating_value)
+    try:
+        rating_value = float(rating_value)
+        worker_id = int(worker_id)
+    except (TypeError, ValueError):
+        return Response({"error": "Rating must be between 1 and 5 stars."}, status=400)
 
     if rating_value < 1 or rating_value > 5:
         return Response({"error": "Rating must be between 1 and 5 stars."}, status=400)
@@ -553,14 +575,21 @@ def worker_dashboard(request):
     })
 
 @api_view(['POST'])
+@permission_classes([IsAuthenticated])
 def ai_guide(request):
     user_prompt = request.data.get('user_prompt')
     if not user_prompt:
         return Response({"status": "error", "message": "user_prompt is required"}, status=400)
 
-    try:
-        api_key = os.environ.get("OPENROUTER_API_KEY", "")
+    api_key = os.environ.get("OPENROUTER_API_KEY", "")
+    if not api_key:
+        logger.error("AI guide called but OPENROUTER_API_KEY is not set")
+        return Response({
+            "status": "error",
+            "message": "The AI guide is not available right now."
+        }, status=503)
 
+    try:
         system_instruction = (
             "You are an expert DIY repair assistant. The user will provide a household or electronic issue. "
             "You must respond strictly with a valid JSON array of objects. Each object must represent one step "
@@ -601,6 +630,11 @@ def ai_guide(request):
             "status": "success",
             "guide": guide_data
         })
-    except Exception as e:
-        return Response({"status": "error", "message": str(e)}, status=500)
+    except Exception:
+        # Details go to the server log only; they can contain upstream URLs and responses.
+        logger.exception("AI guide request failed")
+        return Response({
+            "status": "error",
+            "message": "Couldn't create a guide right now. Please try again."
+        }, status=502)
 
