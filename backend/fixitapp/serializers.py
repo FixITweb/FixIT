@@ -1,3 +1,5 @@
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from .models import JobRequest, Notification, Booking, Rating, User, Service
 
@@ -8,6 +10,18 @@ class RegisterSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "password": {"write_only": True}
         }
+
+    def validate(self, attrs):
+        # Run settings.AUTH_PASSWORD_VALIDATORS, which create_user() skips.
+        candidate = User(
+            username=attrs.get("username"),
+            phone_number=attrs.get("phone_number"),
+        )
+        try:
+            validate_password(attrs.get("password"), user=candidate)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)})
+        return attrs
 
     def create(self, validated_data):
         user = User.objects.create_user(

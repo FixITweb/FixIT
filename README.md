@@ -90,16 +90,21 @@ Required variables:
 ```env
 SECRET_KEY=your-django-secret-key
 DEBUG=True
-ALLOWED_HOSTS=localhost,127.0.0.1
+ALLOWED_HOSTS=localhost,127.0.0.1,10.0.2.2   # 10.0.2.2 = your PC as seen from the Android emulator
 
 DB_NAME=your_db_name
 DB_USER=your_db_user
 DB_PASSWORD=your_db_password
 DB_HOST=your_db_host
 DB_PORT=5432
+DB_SSLMODE=require                            # use "disable" for a local Postgres without SSL
 
 OPENROUTER_API_KEY=your_openrouter_api_key   # Get one free at openrouter.ai
 ```
+
+- **No database set and `DEBUG=True`:** the backend uses a local SQLite file (`backend/db.sqlite3`), so you can run it with only `SECRET_KEY` and `DEBUG=True`.
+- **No database set and `DEBUG=False`:** startup stops with an error instead of silently using SQLite.
+- `ALLOWED_HOSTS` defaults to the Render host plus `localhost`, `127.0.0.1` and `10.0.2.2`.
 
 > **Render deployment:** Set all these as Environment Variables in your Render service dashboard instead of a `.env` file.
 
@@ -128,6 +133,13 @@ flutter pub get
 flutter run
 ```
 
+The app talks to the deployed backend by default. To use your local backend instead:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/     # Android emulator
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/    # web / desktop
+```
+
 ---
 
 ## 🌐 API Endpoints
@@ -136,23 +148,23 @@ flutter run
 |--------|----------|-------------|
 | POST | `auth/register/` | Register a new user |
 | POST | `auth/login/` | Login and get JWT tokens |
+| POST | `auth/refresh/` | Exchange a refresh token for new tokens |
 | GET/PUT | `auth/profile/` | Get or update profile |
-| POST | `auth/forgot-password/` | Request password reset |
 | GET/POST | `services/` | List or create services |
 | GET/PUT/DELETE | `services/<id>/` | Get, update, or delete a service |
 | GET | `my-services/` | Worker's own services |
 | GET | `search/` | Smart fuzzy search |
 | GET/POST | `requests/` | List or create job requests |
 | GET/POST | `bookings/` | List or create bookings |
-| PATCH | `bookings/<id>/` | Update booking status |
-| DELETE | `booking/delete/<id>/` | Cancel a booking |
+| PUT | `bookings/<id>/` | Worker updates booking status (`pending → accepted/rejected`, `accepted → completed/rejected`) |
+| DELETE | `booking/delete/<id>/` | Customer cancels a pending or rejected booking |
 | POST | `ratings/` | Submit a worker rating |
 | GET | `ratings/<worker_id>/` | Get ratings for a worker |
 | GET | `categories/` | List service categories |
 | GET | `notifications/` | List notifications |
-| PATCH | `notifications/<id>/` | Mark notification as read |
+| PUT | `notifications/<id>/` | Mark notification as read |
 | GET | `worker/dashboard/` | Worker stats |
-| POST | `ai-guide/` | Get AI-generated DIY fix steps |
+| POST | `ai-guide/` | Get AI-generated DIY fix steps (login required) |
 
 ---
 

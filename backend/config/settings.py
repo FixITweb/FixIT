@@ -16,7 +16,16 @@ SECRET_KEY = os.environ['SECRET_KEY']
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'False').strip().lower() in {'true', '1', 'yes'}
 
-ALLOWED_HOSTS = ['fixit-vj74.onrender.com', '127.0.0.1']
+# Comma-separated. The defaults cover Render plus local runs, including the
+# Android emulator, which reaches the host computer at 10.0.2.2.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv(
+        'ALLOWED_HOSTS',
+        'fixit-vj74.onrender.com,localhost,127.0.0.1,10.0.2.2',
+    ).split(',')
+    if host.strip()
+]
 
 
 # Application definition
@@ -67,28 +76,45 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 
 # Database
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('DB_NAME'),
-        'USER': os.getenv('DB_USER'),
-        'PASSWORD': os.getenv('DB_PASSWORD'),
-        'HOST': os.getenv('DB_HOST'),
-        'PORT': os.getenv('DB_PORT', '5432'),
-        'OPTIONS': {
-            'sslmode': 'require',
-        },
-    }
-}
-
-# Use DATABASE_URL if provided (Render sets this automatically)
+# DB_SSLMODE: hosted Postgres needs 'require' (the default); a local Postgres
+# without SSL needs 'disable' or 'prefer'.
+DB_SSLMODE = os.getenv('DB_SSLMODE', 'require')
 DATABASE_URL = os.getenv('DATABASE_URL')
+
 if DATABASE_URL:
+    # Render sets this automatically for its Postgres add-on.
     import dj_database_url
-    DATABASES['default'] = dj_database_url.config(
-        default=DATABASE_URL,
-        conn_max_age=600,
-        ssl_require=True,
+    DATABASES = {
+        'default': dj_database_url.config(
+            default=DATABASE_URL,
+            conn_max_age=600,
+            ssl_require=DB_SSLMODE == 'require',
+        )
+    }
+elif os.getenv('DB_NAME'):
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.getenv('DB_NAME'),
+            'USER': os.getenv('DB_USER'),
+            'PASSWORD': os.getenv('DB_PASSWORD'),
+            'HOST': os.getenv('DB_HOST'),
+            'PORT': os.getenv('DB_PORT', '5432'),
+            'OPTIONS': {'sslmode': DB_SSLMODE},
+        }
+    }
+elif DEBUG:
+    # No database configured on a dev machine: use a local SQLite file.
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
+else:
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured(
+        'No database configured: set DATABASE_URL or DB_NAME (or DEBUG=True for SQLite).'
     )
 
 # Password validation
@@ -122,8 +148,16 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# WhiteNoise compression and caching
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+# WhiteNoise compression and caching. Django 5.1 removed STATICFILES_STORAGE;
+# storage backends are configured here instead.
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 from datetime import timedelta
 
