@@ -4,6 +4,7 @@ services:
     runtime: python
     rootDir: backend
     buildCommand: "./build.sh"
+    healthCheckPath: /api/health/
     startCommand: "gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 2 --timeout 120"
     envVars:
       - key: SECRET_KEY
@@ -25,6 +26,10 @@ services:
         sync: false
       - key: DB_PORT
         value: "5432"
+      # Only these sites may call the API from a browser, comma-separated,
+      # e.g. https://fixit-web.onrender.com (unset = any site).
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
       # OpenRouter key for the AI guide (read as OPENROUTER_API_KEY in views.py)
       - key: OPENROUTER_API_KEY
         sync: false
@@ -33,6 +38,33 @@ services:
       #   fromDatabase:
       #     name: fixit-db
       #     property: connectionString
+
+  # React web app (web/): a static site served from Render's CDN.
+  - type: web
+    name: fixit-web
+    runtime: static
+    rootDir: web
+    buildCommand: "npm ci && npm run build"
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: "https://fixit-vj74.onrender.com/api/"
+    routes:
+      # Single-page app: every path loads index.html; the app routes itself.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      # Built files have content hashes in their names, so cache them for a year.
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
 
 # Optional: Uncomment to provision a Render-managed Postgres database
 # databases:

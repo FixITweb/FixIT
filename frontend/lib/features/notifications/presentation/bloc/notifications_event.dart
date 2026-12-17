@@ -9,3 +9,5 @@ class MarkAsRead extends NotificationsEvent {
 }
 
 class RefreshNotifications extends NotificationsEvent {}
+
+class MarkAllAsRead extends NotificationsEvent {}

@@ -14,4 +14,6 @@ class NotificationsRepository {
   Future<void> markAsRead(int notificationId) async {
     await api.markAsRead(notificationId);
   }
+
+  Future<void> markAllAsRead() => api.markAllAsRead();
 }

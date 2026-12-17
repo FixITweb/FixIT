@@ -21,5 +21,18 @@ class RequestsBloc extends Bloc<RequestsEvent, RequestsState> {
         emit(RequestsError(userMessage(e)));
       }
     });
+    on<DeleteRequest>((event, emit) async {
+      final current = state;
+      if (current is! RequestsLoaded) return;
+      // Remove it right away; put it back if the server says no.
+      emit(RequestsLoaded(current.requests
+          .where((r) => (r as Map<String, dynamic>)['id'] != event.id)
+          .toList()));
+      try {
+        await _repository.deleteJobRequest(event.id);
+      } catch (e) {
+        emit(current);
+      }
+    });
   }
 }

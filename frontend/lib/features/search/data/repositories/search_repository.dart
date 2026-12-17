@@ -10,4 +10,6 @@ class SearchRepository {
     final data = await api.search(query);
     return SearchResultModel.fromJson(data);
   }
+
+  Future<List<String>> categories() => api.categories();
 }

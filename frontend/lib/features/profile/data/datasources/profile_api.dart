@@ -10,4 +10,10 @@ class ProfileApi {
     final res = await client.get(Endpoints.profile);
     return res.data;
   }
+
+  /// Saves only the fields given; the server validates them.
+  Future<Map<String, dynamic>> updateProfile(Map<String, dynamic> fields) async {
+    final res = await client.put(Endpoints.profile, data: fields);
+    return res.data;
+  }
 }

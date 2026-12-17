@@ -18,5 +18,6 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         emit(ProfileError(userMessage(e)));
       }
     });
+    on<ProfileReplaced>((event, emit) => emit(ProfileLoaded(event.profile)));
   }
 }

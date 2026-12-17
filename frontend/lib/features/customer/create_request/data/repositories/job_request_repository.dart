@@ -25,4 +25,6 @@ class JobRequestRepository {
   Future<List<dynamic>> getJobRequests() async {
     return await api.getJobRequests();
   }
+
+  Future<void> deleteJobRequest(int id) => api.deleteJobRequest(id);
 }

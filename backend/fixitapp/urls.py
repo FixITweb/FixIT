@@ -18,9 +18,15 @@ from .views import (
     delete_booking,
     worker_dashboard,
     ai_guide,
+    health,
+    worker_profile,
+    delete_job_request,
+    mark_all_as_read,
 )
 
 urlpatterns = [
+    path('health/', health),
+
     # AUTH
     path('auth/register/', register),
     path('auth/login/', login),
@@ -31,15 +37,18 @@ urlpatterns = [
     path('services/', services),
     path('services/<int:service_id>/', services),
     path('my-services/', my_services),
+    path('workers/<int:worker_id>/', worker_profile),
 
     # SMART SEARCH
     path('search/', smart_search),
 
     # JOB REQUESTS
     path('requests/', job_requests),
+    path('requests/<int:id>/', delete_job_request),
 
     # NOTIFICATIONS
     path('notifications/', notifications_list),
+    path('notifications/read-all/', mark_all_as_read),
     path('notifications/<int:id>/', mark_as_read),
 
     # BOOKINGS

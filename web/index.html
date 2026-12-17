@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="FixIT connects you with trusted, rated local technicians for home and electronic repairs, plus a free AI guide for small fixes." />
+    <meta name="theme-color" content="#0F766E" />
+    <meta property="og:title" content="FixIT — trusted local repair, on demand" />
+    <meta property="og:description" content="Find rated technicians near you, book in seconds, and fix small problems yourself with the AI guide." />
+    <title>FixIT — trusted local repair, on demand</title>
+    <script>
+      // Apply the saved theme before first paint, so there's no flash.
+      try {
+        const t = localStorage.getItem('fixit-theme');
+        if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.classList.add('dark');
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

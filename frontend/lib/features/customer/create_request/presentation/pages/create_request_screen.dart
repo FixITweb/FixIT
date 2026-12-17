@@ -106,12 +106,12 @@ class _CreateRequestViewState extends State<CreateRequestView> {
                   children: [
                     // Info Card
                     Card(
-                      color: const Color(0xFF10B981).withOpacity(0.1),
+                      color: const Color(0xFF0F766E).withOpacity(0.1),
                       child: const Padding(
                         padding: EdgeInsets.all(16),
                         child: Row(
                           children: [
-                            Icon(Icons.info_outline, color: Color(0xFF10B981)),
+                            Icon(Icons.info_outline, color: Color(0xFF0F766E)),
                             SizedBox(width: 12),
                             Expanded(
                               child: Text(
