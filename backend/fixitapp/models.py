@@ -81,6 +81,9 @@ class Booking(models.Model):
     customer = models.ForeignKey(User, on_delete=models.CASCADE, related_name='bookings')
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
     is_rated = models.BooleanField(default=False)
+    # Optional details from the customer: what's wrong, and when suits them.
+    note = models.TextField(blank=True, default='')
+    scheduled_for = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

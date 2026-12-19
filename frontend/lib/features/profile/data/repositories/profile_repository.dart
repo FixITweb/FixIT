@@ -10,4 +10,9 @@ class ProfileRepository {
     final data = await api.fetchProfile();
     return ProfileModel.fromJson(data);
   }
+
+  Future<ProfileModel> updateProfile(Map<String, dynamic> fields) async {
+    final data = await api.updateProfile(fields);
+    return ProfileModel.fromJson(data);
+  }
 }

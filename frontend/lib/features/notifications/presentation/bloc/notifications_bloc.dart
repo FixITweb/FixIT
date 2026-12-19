@@ -9,22 +9,39 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
 
   NotificationsBloc(this.repository) : super(NotificationsInitial()) {
     on<LoadNotifications>((event, emit) async {
-      emit(NotificationsLoading());
+      // A refresh keeps the current list on screen.
+      if (state is! NotificationsLoaded) emit(NotificationsLoading());
       try {
         final notifications = await repository.getNotifications();
         emit(NotificationsLoaded(notifications));
       } catch (e) {
-        emit(NotificationsError(userMessage(e)));
+        if (state is! NotificationsLoaded) emit(NotificationsError(userMessage(e)));
       }
     });
 
+    // Mark as read instantly; the server call happens in the background and
+    // the old state comes back if it fails.
     on<MarkAsRead>((event, emit) async {
+      final current = state;
+      if (current is! NotificationsLoaded) return;
+      emit(NotificationsLoaded([
+        for (final n in current.notifications) n.id == event.notificationId ? n.copyWith(isRead: true) : n,
+      ]));
       try {
         await repository.markAsRead(event.notificationId);
-        // Reload notifications after marking as read
-        add(LoadNotifications());
-      } catch (e) {
-        emit(NotificationsError(userMessage(e)));
+      } catch (_) {
+        emit(current);
+      }
+    });
+
+    on<MarkAllAsRead>((event, emit) async {
+      final current = state;
+      if (current is! NotificationsLoaded) return;
+      emit(NotificationsLoaded([for (final n in current.notifications) n.copyWith(isRead: true)]));
+      try {
+        await repository.markAllAsRead();
+      } catch (_) {
+        emit(current);
       }
     });
 

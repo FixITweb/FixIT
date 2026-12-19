@@ -7,6 +7,11 @@ class WorkerBookingModel {
   final double price;
   final DateTime scheduledDate;
   final DateTime createdAt;
+  final bool isScheduled;
+  final String note;
+  final String category;
+  final double? customerLat;
+  final double? customerLng;
 
   WorkerBookingModel({
     required this.id,
@@ -17,7 +22,32 @@ class WorkerBookingModel {
     required this.price,
     required this.scheduledDate,
     required this.createdAt,
+    this.isScheduled = false,
+    this.note = '',
+    this.category = '',
+    this.customerLat,
+    this.customerLng,
   });
+
+  WorkerBookingModel copyWith({String? status}) => WorkerBookingModel(
+        id: id,
+        status: status ?? this.status,
+        serviceTitle: serviceTitle,
+        customerName: customerName,
+        customerPhone: customerPhone,
+        price: price,
+        scheduledDate: scheduledDate,
+        createdAt: createdAt,
+        isScheduled: isScheduled,
+        note: note,
+        category: category,
+        customerLat: customerLat,
+        customerLng: customerLng,
+      );
+
+  static DateTime? _date(dynamic v) => v == null ? null : DateTime.tryParse(v.toString())?.toLocal();
+
+  static double? _num(dynamic v) => v == null ? null : double.tryParse(v.toString());
 
   factory WorkerBookingModel.fromJson(Map<String, dynamic> json) {
     return WorkerBookingModel(
@@ -34,12 +64,14 @@ class WorkerBookingModel {
       price: json['service'] != null
           ? (json['service']['price'] as num?)?.toDouble() ?? 0.0
           : 0.0,
-      scheduledDate: json['scheduled_date'] != null
-          ? DateTime.parse(json['scheduled_date'] as String)
-          : DateTime.now(),
-      createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'] as String)
-          : DateTime.now(),
+      // The API sends scheduled_for (when the customer wants it) and created_at.
+      scheduledDate: _date(json['scheduled_for']) ?? _date(json['created_at']) ?? DateTime.now(),
+      createdAt: _date(json['created_at']) ?? DateTime.now(),
+      isScheduled: json['scheduled_for'] != null,
+      note: json['note']?.toString() ?? '',
+      category: json['service'] is Map ? (json['service']['category']?.toString() ?? '') : '',
+      customerLat: json['customer'] is Map ? _num(json['customer']['latitude']) : null,
+      customerLng: json['customer'] is Map ? _num(json['customer']['longitude']) : null,
     );
   }
 

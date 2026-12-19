@@ -165,6 +165,17 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
+    # Closed by default: each public endpoint opts in with AllowAny.
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    ),
+    # Rates for the throttles in fixitapp/views.py. They slow down password
+    # guessing and AI-guide spend; a proxy-level limit is still advised.
+    'DEFAULT_THROTTLE_RATES': {
+        'login': os.getenv('LOGIN_THROTTLE_RATE', '10/min'),
+        'register': os.getenv('REGISTER_THROTTLE_RATE', '20/hour'),
+        'ai_guide': os.getenv('AI_GUIDE_THROTTLE_RATE', '20/hour'),
+    },
 }
 
 SIMPLE_JWT = {
@@ -177,6 +188,40 @@ SIMPLE_JWT = {
 
 AUTH_USER_MODEL = 'fixitapp.User'
 
-CORS_ALLOW_ALL_ORIGINS = True
+# CORS: the API uses bearer tokens, not cookies. Set CORS_ALLOWED_ORIGINS
+# (comma-separated, e.g. https://fixit-web.onrender.com) to allow only your
+# web app; when unset every origin may call the API.
+CORS_ALLOWED_ORIGINS = [
+    o.strip() for o in os.getenv('CORS_ALLOWED_ORIGINS', '').split(',') if o.strip()
+]
+CORS_ALLOW_ALL_ORIGINS = not CORS_ALLOWED_ORIGINS
+# Let browsers read the rating summary headers from GET /api/ratings/<id>/.
+CORS_EXPOSE_HEADERS = ['X-Average-Rating', 'X-Total-Ratings']
+
+CSRF_TRUSTED_ORIGINS = [
+    o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()
+]
+
+if not DEBUG:
+    # Render (and most hosts) end HTTPS at a proxy and forward plain HTTP.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'True').strip().lower() in {'true', '1', 'yes'}
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '2592000'))  # 30 days
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    X_FRAME_OPTIONS = 'DENY'
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'root': {'handlers': ['console'], 'level': os.getenv('LOG_LEVEL', 'INFO')},
+    'loggers': {
+        'django': {'handlers': ['console'], 'level': os.getenv('DJANGO_LOG_LEVEL', 'WARNING'), 'propagate': False},
+    },
+}
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

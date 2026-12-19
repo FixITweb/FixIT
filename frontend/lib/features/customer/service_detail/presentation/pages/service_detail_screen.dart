@@ -145,7 +145,9 @@ class ServiceDetailView extends StatelessWidget {
                     height: 280,
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Color(0xFF10B981), Color(0xFF3B82F6)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF474D55), Color(0xFF0F766E)],
                       ),
                       borderRadius: BorderRadius.only(
                         bottomLeft: Radius.circular(32),

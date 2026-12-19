@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/search_bloc.dart';
 import '../bloc/search_event.dart';
 import '../bloc/search_state.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../shared/widgets/fixit_ui.dart';
 import '../../../search/data/datasources/search_api.dart';
 import '../../../search/data/repositories/search_repository.dart';
 
@@ -20,490 +23,292 @@ class EnhancedSearchScreen extends StatelessWidget {
       )..add(initialQuery != null
           ? SearchServices(initialQuery!)
           : LoadSearchSuggestions()),
-      child: const EnhancedSearchView(),
+      child: EnhancedSearchView(initialQuery: initialQuery),
     );
   }
 }
 
 class EnhancedSearchView extends StatefulWidget {
-  const EnhancedSearchView({super.key});
+  final String? initialQuery;
+  const EnhancedSearchView({super.key, this.initialQuery});
 
   @override
   State<EnhancedSearchView> createState() => _EnhancedSearchViewState();
 }
 
 class _EnhancedSearchViewState extends State<EnhancedSearchView> {
-  final TextEditingController _searchController = TextEditingController();
+  late final TextEditingController _searchController =
+      TextEditingController(text: widget.initialQuery ?? '');
   final FocusNode _searchFocus = FocusNode();
+  Timer? _debounce;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
   }
 
+  /// Waits for a short pause in typing before asking the server.
+  void _onChanged(String value) {
+    setState(() {}); // show or hide the clear button
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      final bloc = context.read<SearchBloc>();
+      value.trim().isEmpty ? bloc.add(LoadSearchSuggestions()) : bloc.add(SearchServices(value));
+    });
+  }
+
+  void _searchFor(String term) {
+    _debounce?.cancel();
+    _searchController.text = term;
+    _searchFocus.unfocus();
+    setState(() {});
+    context.read<SearchBloc>().add(SearchServices(term));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-          controller: _searchController,
-          focusNode: _searchFocus,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: 'Search for services...',
-            border: InputBorder.none,
-            suffixIcon: _searchController.text.isNotEmpty
-                ? IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: () {
-                      _searchController.clear();
-                      context.read<SearchBloc>().add(ClearSearch());
-                    },
-                  )
-                : null,
+      appBar: AppBar(title: const Text('Search')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              focusNode: _searchFocus,
+              autofocus: widget.initialQuery == null,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Plumbing, phone repair, wiring…',
+                prefixIcon: Icon(Icons.search_rounded, color: scheme.onSurfaceVariant),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () {
+                          _debounce?.cancel();
+                          _searchController.clear();
+                          setState(() {});
+                          context.read<SearchBloc>().add(ClearSearch());
+                        },
+                      ),
+              ),
+              onChanged: _onChanged,
+              onSubmitted: (v) {
+                if (v.trim().isNotEmpty) _searchFor(v.trim());
+              },
+            ),
           ),
-          onChanged: (value) {
-            if (value.isEmpty) {
-              context.read<SearchBloc>().add(LoadSearchSuggestions());
-            } else {
-              context.read<SearchBloc>().add(SearchServices(value));
-            }
-          },
-          onSubmitted: (value) {
-            if (value.isNotEmpty) {
-              context.read<SearchBloc>().add(SearchServices(value));
-            }
-          },
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () {
-              if (_searchController.text.isNotEmpty) {
-                context
-                    .read<SearchBloc>()
-                    .add(SearchServices(_searchController.text));
-              }
-            },
+          Expanded(
+            child: BlocBuilder<SearchBloc, SearchState>(
+              builder: (context, state) {
+                if (state is SearchLoading || state is SearchInitial) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (state is SearchError) {
+                  return EmptyView(
+                    icon: Icons.wifi_off_rounded,
+                    title: 'Search failed',
+                    body: state.message,
+                    action: FilledButton(
+                      onPressed: () => _searchController.text.trim().isEmpty
+                          ? context.read<SearchBloc>().add(LoadSearchSuggestions())
+                          : _searchFor(_searchController.text.trim()),
+                      child: const Text('Try again'),
+                    ),
+                  );
+                }
+                if (state is SearchSuggestionsLoaded) return _suggestions(context, state);
+                if (state is SearchResultsLoaded) return _results(context, state);
+                return const SizedBox.shrink();
+              },
+            ),
           ),
         ],
-      ),
-      body: BlocBuilder<SearchBloc, SearchState>(
-        builder: (context, state) {
-          if (state is SearchLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (state is SearchError) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.error_outline, size: 64, color: Theme.of(context).colorScheme.error),
-                  const SizedBox(height: 16),
-                  Text(state.message),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () =>
-                        context.read<SearchBloc>().add(LoadSearchSuggestions()),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          if (state is SearchInitial || state is SearchSuggestionsLoaded) {
-            return _buildSuggestionsView(context, state);
-          }
-
-          if (state is SearchResultsLoaded) {
-            return _buildSearchResults(context, state);
-          }
-
-          return const Center(child: Text('Start searching...'));
-        },
       ),
     );
   }
 
-  Widget _buildSuggestionsView(BuildContext context, SearchState state) {
-    final suggestions =
-        state is SearchSuggestionsLoaded ? state.suggestions : <String>[];
-    final trending =
-        state is SearchSuggestionsLoaded ? state.trending : <String>[];
-    final categories =
-        state is SearchSuggestionsLoaded ? state.categories : <String>[];
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _heading(BuildContext context, IconData icon, String text) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
         children: [
-          // Trending Searches
-          if (trending.isNotEmpty) ...[
-            const Row(
-              children: [
-                Icon(Icons.trending_up, color: Color(0xFF14B8A6)),
-                SizedBox(width: 8),
-                Text(
-                  'Trending Searches',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: trending.map((term) {
-                return ActionChip(
-                  avatar: const Icon(Icons.whatshot,
-                      size: 18, color: Colors.orange),
-                  label: Text(term),
-                  onPressed: () {
-                    _searchController.text = term;
-                    context.read<SearchBloc>().add(SearchServices(term));
-                  },
-                  backgroundColor: Colors.orange.withOpacity(0.1),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 24),
-          ],
+          Icon(icon, size: 20, color: scheme.primary),
+          const SizedBox(width: 8),
+          Text(text, style: Theme.of(context).textTheme.titleMedium),
+        ],
+      ),
+    );
+  }
 
-          // Popular Categories
-          if (categories.isNotEmpty) ...[
-            const Row(
-              children: [
-                Icon(Icons.category, color: Color(0xFF14B8A6)),
-                SizedBox(width: 8),
-                Text(
-                  'Popular Categories',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
+  Widget _suggestions(BuildContext context, SearchSuggestionsLoaded state) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      children: [
+        if (state.categories.isNotEmpty) ...[
+          _heading(context, Icons.grid_view_rounded, 'Browse categories'),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              childAspectRatio: 2.4,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
             ),
-            const SizedBox(height: 12),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: 2.5,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              itemCount: categories.length,
-              itemBuilder: (context, index) {
-                final category = categories[index];
-                return Card(
-                  elevation: 1,
-                  child: InkWell(
-                    onTap: () {
-                      _searchController.text = category;
-                      context.read<SearchBloc>().add(SearchServices(category));
-                    },
+            itemCount: state.categories.length,
+            itemBuilder: (context, index) {
+              final category = state.categories[index];
+              return FadeSlideIn(
+                index: index,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: categoryGradient(category),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: PressableScale(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => _searchFor(category),
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
                       child: Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF14B8A6).withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(
-                              _getCategoryIcon(category),
-                              color: const Color(0xFF14B8A6),
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
+                          Icon(_categoryIcon(category), color: Colors.white),
+                          const SizedBox(width: 10),
                           Expanded(
-                            child: Text(
-                              category,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w500,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            child: Text(category,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                           ),
                         ],
                       ),
                     ),
                   ),
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-          ],
-
-          // Search Suggestions
-          if (suggestions.isNotEmpty) ...[
-            const Row(
-              children: [
-                Icon(Icons.lightbulb_outline, color: Color(0xFF14B8A6)),
-                SizedBox(width: 8),
-                Text(
-                  'Suggested Searches',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            ...suggestions.map((suggestion) {
-              return ListTile(
-                leading: const Icon(Icons.search, color: Colors.grey),
-                title: Text(suggestion),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                onTap: () {
-                  _searchController.text = suggestion;
-                  context.read<SearchBloc>().add(SearchServices(suggestion));
-                },
               );
-            }).toList(),
-          ],
-
-          // Quick Tips
-          const SizedBox(height: 24),
-          Card(
-            color: const Color(0xFF14B8A6).withOpacity(0.1),
-            child: const Padding(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.tips_and_updates, color: Color(0xFF14B8A6)),
-                      SizedBox(width: 8),
-                      Text(
-                        'Search Tips',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                      '• Try searching by service type (e.g., "plumber", "electrician")'),
-                  SizedBox(height: 4),
-                  Text('• Use category names for better results'),
-                  SizedBox(height: 4),
-                  Text(
-                      '• Don\'t worry about typos - we\'ll find what you need!'),
-                ],
-              ),
-            ),
+            },
           ),
+          const SizedBox(height: 24),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSearchResults(BuildContext context, SearchResultsLoaded state) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Search Results Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        _heading(context, Icons.lightbulb_outline_rounded, 'Try searching for'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final s in state.suggestions)
+              ActionChip(
+                avatar: Icon(Icons.search_rounded, size: 16, color: scheme.primary),
+                label: Text(s),
+                onPressed: () => _searchFor(s),
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.secondaryContainer.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '${state.results.length} results found',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+              Icon(Icons.tips_and_updates_outlined, color: scheme.primary),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  "Search understands typos and similar words, so \"plumer\" still finds plumbers.",
+                  style: TextStyle(height: 1.4, fontWeight: FontWeight.w500),
                 ),
               ),
-              if (state.results.isEmpty)
-                TextButton.icon(
-                  onPressed: () {
-                    Navigator.pushNamed(context, '/create-request');
-                  },
-                  icon: const Icon(Icons.add_circle_outline),
-                  label: const Text('Post Request'),
-                ),
             ],
           ),
-          const SizedBox(height: 16),
-
-          // No Results
-          if (state.results.isEmpty) ...[
-            Center(
-              child: Column(
-                children: [
-                  Icon(Icons.search_off,
-                      size: 80,
-                      color: Theme.of(context).colorScheme.outlineVariant),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No services found',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Post your request to get notified when available',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/create-request');
-                    },
-                    icon: const Icon(Icons.add_circle_outline),
-                    label: const Text('Post Job Request'),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          // Search Results List
-          ...state.results.map((service) {
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(12),
-                leading: CircleAvatar(
-                  radius: 28,
-                  backgroundColor: const Color(0xFF14B8A6),
-                  child: Text(
-                    service.category.isNotEmpty ? service.category.substring(0, 1).toUpperCase() : '?',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                title: Text(
-                  service.title,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 4),
-                    Text(
-                        '${service.worker.username} • ${service.distance.toStringAsFixed(1)} km'),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(Icons.star, color: Theme.of(context).colorScheme.secondary, size: 16),
-                        Text(' ${service.rating.toStringAsFixed(1)}'),
-                        const SizedBox(width: 8),
-                        Text(
-                          service.category,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                trailing: Text(
-                  '\$${service.price.toStringAsFixed(0)}',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pushNamed(
-                    context,
-                    '/service-detail',
-                    arguments: service.id.toString(),
-                  );
-                },
-              ),
-            );
-          }).toList(),
-
-          // Related Suggestions
-          if (state.suggestions.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Icon(Icons.recommend, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
-                const Text(
-                  'Related Searches',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: state.suggestions.map((suggestion) {
-                return ActionChip(
-                  label: Text(suggestion),
-                  onPressed: () {
-                    _searchController.text = suggestion;
-                    context.read<SearchBloc>().add(SearchServices(suggestion));
-                  },
-                  backgroundColor: const Color(0xFF14B8A6).withOpacity(0.1),
-                );
-              }).toList(),
-            ),
-          ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  IconData _getCategoryIcon(String category) {
-    switch (category.toLowerCase()) {
-      case 'plumbing':
-        return Icons.plumbing;
-      case 'electrical':
-        return Icons.electrical_services;
-      case 'cleaning':
-        return Icons.cleaning_services;
-      case 'carpentry':
-        return Icons.carpenter;
-      case 'painting':
-        return Icons.format_paint;
-      case 'moving':
-        return Icons.local_shipping;
-      case 'gardening':
-        return Icons.yard;
-      default:
-        return Icons.build;
+  Widget _results(BuildContext context, SearchResultsLoaded state) {
+    final scheme = Theme.of(context).colorScheme;
+    if (state.results.isEmpty) {
+      return EmptyView(
+        icon: Icons.search_off_rounded,
+        title: 'No services found',
+        body: "Post a request and we'll notify you when a technician offers it.",
+        action: FilledButton.icon(
+          onPressed: () => Navigator.pushNamed(context, '/create-request'),
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Post a request'),
+        ),
+      );
     }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+          child: Text(
+            '${state.results.length} ${state.results.length == 1 ? 'result' : 'results'}',
+            style: TextStyle(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
+          ),
+        ),
+        for (var i = 0; i < state.results.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: FadeSlideIn(
+              index: i,
+              child: FixServiceCard(
+                data: ServiceCardData(
+                  title: state.results[i].title,
+                  description: state.results[i].description,
+                  category: state.results[i].category,
+                  price: state.results[i].price,
+                  rating: state.results[i].rating,
+                  workerName: state.results[i].worker.username,
+                  distanceKm: state.results[i].distance,
+                ),
+                onTap: () => Navigator.pushNamed(
+                  context,
+                  '/service-detail',
+                  arguments: state.results[i].id.toString(),
+                ),
+              ),
+            ),
+          ),
+        if (state.suggestions.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _heading(context, Icons.recommend_outlined, 'Related searches'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in state.suggestions) ActionChip(label: Text(s), onPressed: () => _searchFor(s)),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  IconData _categoryIcon(String category) {
+    final c = category.toLowerCase();
+    if (c.contains('plumb')) return Icons.plumbing_rounded;
+    if (c.contains('electr')) return Icons.electrical_services_rounded;
+    if (c.contains('clean')) return Icons.cleaning_services_rounded;
+    if (c.contains('carpen') || c.contains('wood')) return Icons.carpenter_rounded;
+    if (c.contains('paint')) return Icons.format_paint_rounded;
+    if (c.contains('phone') || c.contains('mobile')) return Icons.smartphone_rounded;
+    if (c.contains('applian')) return Icons.kitchen_rounded;
+    return Icons.handyman_rounded;
   }
 }

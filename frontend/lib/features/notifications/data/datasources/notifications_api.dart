@@ -18,4 +18,8 @@ class NotificationsApi {
     );
     return res.data;
   }
+
+  Future<void> markAllAsRead() async {
+    await client.put('${Endpoints.notifications}read-all/');
+  }
 }

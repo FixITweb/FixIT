@@ -89,8 +89,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                         _selectedCategory = cat;
                       });
                     },
-                    selectedColor: const Color(0xFF10B981).withOpacity(0.2),
-                    checkmarkColor: const Color(0xFF10B981),
+                    selectedColor: const Color(0xFF0F766E).withOpacity(0.2),
+                    checkmarkColor: const Color(0xFF0F766E),
                   ),
                 );
               },
@@ -109,7 +109,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
               Text(
                 '\$${_priceRange.start.round()} - \$${_priceRange.end.round()}',
                 style: const TextStyle(
-                    color: Color(0xFF10B981), fontWeight: FontWeight.bold),
+                    color: Color(0xFF0F766E), fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -122,7 +122,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
               '\$${_priceRange.start.round()}',
               '\$${_priceRange.end.round()}',
             ),
-            activeColor: const Color(0xFF10B981),
+            activeColor: const Color(0xFF0F766E),
             onChanged: (values) {
               setState(() {
                 _priceRange = values;
@@ -142,7 +142,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
               Text(
                 '${_radius.round()} km',
                 style: const TextStyle(
-                    color: Color(0xFF10B981), fontWeight: FontWeight.bold),
+                    color: Color(0xFF0F766E), fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -152,7 +152,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             max: 50,
             divisions: 49,
             label: '${_radius.round()} km',
-            activeColor: const Color(0xFF10B981),
+            activeColor: const Color(0xFF0F766E),
             onChanged: (value) {
               setState(() {
                 _radius = value;
@@ -240,8 +240,8 @@ class _SortChip extends StatelessWidget {
       onSelected: (selected) {
         onSelected(selected ? value : null);
       },
-      selectedColor: const Color(0xFF10B981).withOpacity(0.2),
-      checkmarkColor: const Color(0xFF10B981),
+      selectedColor: const Color(0xFF0F766E).withOpacity(0.2),
+      checkmarkColor: const Color(0xFF0F766E),
     );
   }
 }

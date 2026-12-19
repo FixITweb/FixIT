@@ -44,7 +44,8 @@ class WorkerServicesBloc
       _services = services;
       emit(WorkerServicesLoaded(_services));
     } catch (e) {
-      emit(WorkerServicesError(userMessage(e)));
+      emit(WorkerServiceActionFailed(userMessage(e)));
+      emit(WorkerServicesLoaded(_services));
     }
   }
 
@@ -65,7 +66,8 @@ class WorkerServicesBloc
       _services = services;
       emit(WorkerServicesLoaded(_services));
     } catch (e) {
-      emit(WorkerServicesError(userMessage(e)));
+      emit(WorkerServiceActionFailed(userMessage(e)));
+      emit(WorkerServicesLoaded(_services));
     }
   }
 
@@ -78,7 +80,8 @@ class WorkerServicesBloc
       _services = services;
       emit(WorkerServicesLoaded(_services));
     } catch (e) {
-      emit(WorkerServicesError(userMessage(e)));
+      emit(WorkerServiceActionFailed(userMessage(e)));
+      emit(WorkerServicesLoaded(_services));
     }
   }
 }

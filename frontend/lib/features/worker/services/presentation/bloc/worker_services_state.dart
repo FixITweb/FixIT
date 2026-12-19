@@ -30,3 +30,9 @@ class WorkerServicesError extends WorkerServicesState {
   final String message;
   WorkerServicesError(this.message);
 }
+
+/// An add/edit/delete failed. Shown as a message; the list stays on screen.
+class WorkerServiceActionFailed extends WorkerServicesState {
+  final String message;
+  WorkerServiceActionFailed(this.message);
+}

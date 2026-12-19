@@ -6,58 +6,46 @@ import '../../data/repositories/search_repository.dart';
 
 class SearchBloc extends Bloc<SearchEvent, SearchState> {
   final SearchRepository repository;
+  String _latestQuery = '';
 
   SearchBloc(this.repository) : super(SearchInitial()) {
     on<LoadSearchSuggestions>((event, emit) async {
-      emit(SearchLoading());
+      _latestQuery = '';
+      List<String> categories = const [];
       try {
-        // Load default suggestions, trending, and categories
-        final suggestions = [
+        categories = await repository.categories();
+      } catch (_) {
+        // Suggestions still work without the live category list.
+      }
+      if (_latestQuery.isNotEmpty) return; // the user started typing meanwhile
+      emit(SearchSuggestionsLoaded(
+        suggestions: const [
           'Plumber near me',
           'Emergency electrician',
-          'House cleaning service',
+          'Phone screen repair',
           'Furniture assembly',
-          'AC repair',
-        ];
-
-        final trending = [
-          'Plumbing',
-          'Electrical',
-          'Cleaning',
-          'Carpentry',
-        ];
-
-        final categories = [
-          'Plumbing',
-          'Electrical',
-          'Cleaning',
-          'Carpentry',
-          'Painting',
-          'Moving',
-          'Gardening',
-          'Appliance Repair',
-        ];
-
-        emit(SearchSuggestionsLoaded(
-          suggestions: suggestions,
-          trending: trending,
-          categories: categories,
-        ));
-      } catch (e) {
-        emit(SearchError(userMessage(e)));
-      }
+          'Fridge not cooling',
+        ],
+        trending: categories.take(4).toList(),
+        categories: categories,
+      ));
     });
 
     on<SearchServices>((event, emit) async {
+      final query = event.query.trim();
+      if (query.isEmpty) return;
+      _latestQuery = query;
       emit(SearchLoading());
       try {
-        final searchResult = await repository.search(event.query);
-        
+        final searchResult = await repository.search(query);
+        // A slower reply to an older query must not replace newer results.
+        if (query != _latestQuery) return;
         emit(SearchResultsLoaded(
           results: searchResult.results,
           suggestions: searchResult.suggestions,
         ));
       } catch (e) {
+        if (query != _latestQuery) return;
         emit(SearchError(userMessage(e)));
       }
     });

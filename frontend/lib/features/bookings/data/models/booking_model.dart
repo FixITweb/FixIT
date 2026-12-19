@@ -7,6 +7,9 @@ class BookingModel {
   //new
   final String? customerPhone;
   final String? workerPhone;
+  final String note;
+  final bool isRated;
+  final DateTime? scheduledFor;
 
   BookingModel({
     required this.id,
@@ -17,6 +20,9 @@ class BookingModel {
     //new
     this.customerPhone,
     this.workerPhone,
+    this.note = '',
+    this.isRated = false,
+    this.scheduledFor,
   });
 
   factory BookingModel.fromJson(Map<String, dynamic> json) {
@@ -41,6 +47,9 @@ class BookingModel {
 
       customerPhone: json['customerPhone']?.toString() ?? json['customer_phone']?.toString(),
       workerPhone: json['workerPhone']?.toString() ?? json['worker_phone']?.toString(),
+      note: json['note']?.toString() ?? '',
+      isRated: json['is_rated'] == true,
+      scheduledFor: json['scheduled_for'] == null ? null : DateTime.tryParse(json['scheduled_for'].toString())?.toLocal(),
     );
   }
 

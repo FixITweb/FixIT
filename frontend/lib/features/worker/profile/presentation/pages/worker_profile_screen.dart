@@ -8,6 +8,7 @@ import '../../data/datasources/worker_profile_api.dart';
 import '../../../../../core/network/api_client.dart';
 import '../../../dashboard/presentation/widgets/worker_bottom_nav.dart';
 import '../../../../../shared/widgets/theme_toggle_button.dart';
+import '../../../../../shared/widgets/fixit_ui.dart';
 import '../../../dashboard/data/datasources/worker_dashboard_api.dart';
 
 class WorkerProfileScreen extends StatelessWidget {
@@ -50,32 +51,13 @@ class WorkerProfileView extends StatelessWidget {
           }
 
           if (state is WorkerProfileError) {
-            return Center(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.error_outline,
-                        size: 64, color: Colors.red),
-                    const SizedBox(height: 16),
-                    const Text('Failed to load profile.',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Text(
-                      state.message.split('\n').first,
-                      style: const TextStyle(color: Colors.red),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () => context
-                          .read<WorkerProfileBloc>()
-                          .add(LoadWorkerProfile()),
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
+            return EmptyView(
+              icon: Icons.wifi_off_rounded,
+              title: "Couldn't load your profile",
+              body: state.message.split('\n').first,
+              action: FilledButton(
+                onPressed: () => context.read<WorkerProfileBloc>().add(LoadWorkerProfile()),
+                child: const Text('Try again'),
               ),
             );
           }
@@ -83,160 +65,102 @@ class WorkerProfileView extends StatelessWidget {
           if (state is WorkerProfileLoaded) {
             final profile = state.profile;
             return RefreshIndicator(
-              onRefresh: () async {
-                context.read<WorkerProfileBloc>().add(RefreshWorkerProfile());
-              },
+              onRefresh: () async => context.read<WorkerProfileBloc>().add(RefreshWorkerProfile()),
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                 children: [
-                  Card(
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        radius: 40,
-                        backgroundColor: const Color(0xFF14B8A6),
-                        child: Text(
-                          profile.username.substring(0, 1).toUpperCase(),
-                          style: const TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        profile.username,
-                        style: const TextStyle(
-                            fontSize: 22, fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        "WORKER â€¢ Joined ${_formatDate(profile.createdAt)}",
-                      ),
+                  FadeSlideIn(
+                    child: ProfileHero(
+                      name: profile.username,
+                      role: 'worker',
+                      memberSince: profile.createdAt,
+                      chips: [
+                        HeroStat(value: formatRating(profile.averageRating), label: 'Rating'),
+                        HeroStat(value: '${profile.completedJobs}', label: 'Jobs done'),
+                        HeroStat(value: formatMoney(profile.totalEarnings), label: 'Earned'),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 20),
-
-                  // Account Information Card
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            "Account Information",
-                            style: TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 12),
-                          _buildInfoRow(context, "Username", profile.username),
-                          _buildInfoRow(context, "Email", profile.email),
-                          _buildInfoRow(context, "Role", profile.role.toUpperCase()),
-                          _buildInfoRow(
-                              context, "Member Since", _formatDate(profile.createdAt)),
-                          _buildInfoRow(context, "Worker ID", "#${profile.id}"),
-                        ],
-                      ),
+                  FadeSlideIn(
+                    index: 1,
+                    child: MenuGroup(
+                      title: 'Account',
+                      children: [
+                        MenuTile(icon: Icons.alternate_email_rounded, title: 'Username', subtitle: profile.username),
+                        MenuTile(
+                          icon: Icons.mail_outline_rounded,
+                          title: 'Email',
+                          subtitle: profile.email.isEmpty ? 'Not added yet' : profile.email,
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 20),
-
-                  const Divider(),
-
-                  // Menu Items
-                  ListTile(
-                    leading: const Icon(Icons.work),
-                    title: const Text("Manage Services"),
-                    trailing: const Icon(Icons.arrow_forward_ios),
-                    onTap: () {
-                      Navigator.pushNamed(context, '/worker-services');
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.calendar_today),
-                    title: const Text("My Bookings"),
-                    trailing: const Icon(Icons.arrow_forward_ios),
-                    onTap: () {
-                      Navigator.pushNamed(context, '/worker-bookings');
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.settings),
-                    title: const Text("Account Settings"),
-                    trailing: const Icon(Icons.arrow_forward_ios),
-                    onTap: () {
-                      Navigator.pushNamed(context, '/settings');
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.notifications),
-                    title: const Text("Notifications"),
-                    trailing: const Icon(Icons.arrow_forward_ios),
-                    onTap: () =>
-                        Navigator.pushNamed(context, '/worker-notifications'),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.star),
-                    title: const Text("View My Ratings"),
-                    trailing: const Icon(Icons.arrow_forward_ios),
-                    onTap: () {
-                      Navigator.pushNamed(
-                        context,
-                        '/worker-ratings',
-                        arguments: {
-                          'workerId': state.profile.id,
-                          'workerName': state.profile.username,
-                          'averageRating': state.profile.averageRating,
-                        },
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.help),
-                    title: const Text("Help & Support"),
-                    trailing: const Icon(Icons.arrow_forward_ios),
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Help & Support coming soon!')),
-                      );
-                    },
-                  ),
-                  const Divider(),
-                  ListTile(
-                    leading: const Icon(Icons.logout, color: Colors.red),
-                    title: const Text(
-                      "Logout",
-                      style: TextStyle(color: Colors.red),
-                    ),
-                    onTap: () {
-                      showDialog(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const Text('Logout'),
-                          content:
-                              const Text('Are you sure you want to logout?'),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              child: const Text('Cancel'),
-                            ),
-                            TextButton(
-                              onPressed: () async {
-                                Navigator.pop(context);
-                                await ApiClient.clearSession();
-                                if (!context.mounted) return;
-                                Navigator.pushNamedAndRemoveUntil(
-                                  context,
-                                  '/login',
-                                  (route) => false,
-                                );
-                              },
-                              child: const Text('Logout'),
-                            ),
-                          ],
+                  FadeSlideIn(
+                    index: 2,
+                    child: MenuGroup(
+                      title: 'Work',
+                      children: [
+                        MenuTile(
+                          icon: Icons.handyman_outlined,
+                          title: 'My services',
+                          subtitle: '${profile.servicesCount} listed',
+                          onTap: () => Navigator.pushReplacementNamed(context, '/worker-services'),
                         ),
-                      );
-                    },
+                        MenuTile(
+                          icon: Icons.work_outline_rounded,
+                          title: 'Jobs',
+                          subtitle: '${profile.bookingsCount} total',
+                          onTap: () => Navigator.pushReplacementNamed(context, '/worker-bookings'),
+                        ),
+                        MenuTile(
+                          icon: Icons.star_outline_rounded,
+                          title: 'Reviews',
+                          subtitle: 'See what customers say',
+                          onTap: () => Navigator.pushNamed(
+                            context,
+                            '/worker-ratings',
+                            arguments: {
+                              'workerId': profile.id,
+                              'workerName': profile.username,
+                              'averageRating': profile.averageRating,
+                            },
+                          ),
+                        ),
+                        MenuTile(
+                          icon: Icons.notifications_none_rounded,
+                          title: 'Notifications',
+                          onTap: () => Navigator.pushNamed(context, '/worker-notifications'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FadeSlideIn(
+                    index: 3,
+                    child: MenuGroup(
+                      title: 'App',
+                      children: [
+                        MenuTile(
+                          icon: Icons.tune_rounded,
+                          title: 'Settings',
+                          subtitle: 'Theme and appearance',
+                          onTap: () => Navigator.pushNamed(context, '/settings'),
+                        ),
+                        MenuTile(
+                          icon: Icons.logout_rounded,
+                          title: 'Sign out',
+                          danger: true,
+                          onTap: () async {
+                            if (!await confirmSignOut(context)) return;
+                            await ApiClient.clearSession();
+                            if (!context.mounted) return;
+                            Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -248,50 +172,5 @@ class WorkerProfileView extends StatelessWidget {
       ),
       bottomNavigationBar: const WorkerBottomNav(currentIndex: 3),
     );
-  }
-
-  Widget _buildInfoRow(BuildContext context, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 100,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontWeight: FontWeight.w500,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(fontWeight: FontWeight.w400),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _formatDate(DateTime date) {
-    final months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec'
-    ];
-    return "${months[date.month - 1]} ${date.day}, ${date.year}";
   }
 }

@@ -5,6 +5,8 @@ import 'package:geolocator/geolocator.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_event.dart';
 import '../bloc/auth_state.dart';
+import '../../../../shared/widgets/fixit_ui.dart';
+import '../../../../core/theme/app_theme.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -22,6 +24,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _confirmPasswordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isFetchingLocation = false;
+  final _formKey = GlobalKey<FormState>();
 
   Future<void> _showLocationSettingsDialog(
       {required bool permanentlyDenied}) async {
@@ -107,174 +110,193 @@ class _RegisterScreenState extends State<RegisterScreen> {
           }
         },
         builder: (context, state) {
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 48),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 24),
-                // Logo
-                Center(
-                  child: Column(
-                    children: [
-                      const Icon(Icons.build, size: 64, color: Color(0xFF14B8A6)),
-                      const SizedBox(height: 8),
-                      const Text(
-                        "FixIT",
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF14B8A6),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        "Create your account",
-                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 40),
-
-                // Username
-                const Text("Username",
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _usernameController,
-                  decoration: InputDecoration(
-                    hintText: "Enter your username",
-                    prefixIcon: const Icon(Icons.person_outline),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // Password
-                const Text("Password",
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    hintText: "At least 8 characters",
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      icon: Icon(_obscurePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility),
-                      onPressed: () =>
-                          setState(() => _obscurePassword = !_obscurePassword),
-                    ),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // Confirm Password
-                const Text("Confirm Password",
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _confirmPasswordController,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    hintText: "Re-enter your password",
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-                const SizedBox(height: 28),
-                const SizedBox(height: 20),
-
-                const Text("Phone Number",
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(
-                    hintText: "Enter your phone number",
-                    prefixIcon: const Icon(Icons.phone),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                    ),
-                  ),
-                  child: Text(
-                    "We will ask for your location during registration to help match nearby services.",
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      height: 1.3,
-                    ),
-                  ),
-                ),
-
-                // Role selector
-                const Text("I am a",
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                        child: _RoleButton(
-                      label: "Customer",
-                      icon: Icons.person,
-                      selected: role == 'customer',
-                      onTap: () => setState(() => role = 'customer'),
-                    )),
-                    const SizedBox(width: 12),
-                    Expanded(
-                        child: _RoleButton(
-                      label: "Worker",
-                      icon: Icons.work,
-                      selected: role == 'worker',
-                      onTap: () => setState(() => role = 'worker'),
-                    )),
-                  ],
-                ),
-                const SizedBox(height: 36),
-
-                // Submit
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: (state is AuthLoading || _isFetchingLocation)
-                      ? const Center(child: CircularProgressIndicator())
-                      : ElevatedButton(
-                          onPressed: _submit,
-                          child: const Text(
-                            "Create Account",
+          final busy = state is AuthLoading || _isFetchingLocation;
+          final scheme = Theme.of(context).colorScheme;
+          return SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FadeSlideIn(
+                          child: HeroPanel(
+                            padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const FixLogo(light: true, size: 22),
+                                const SizedBox(height: 18),
+                                Text('Create your account',
+                                    style: AppTheme.brandHeaderTitleStyle.copyWith(fontSize: 26)),
+                                const SizedBox(height: 6),
+                                Text('Book trusted help, or earn by offering your skills.',
+                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 15)),
+                              ],
+                            ),
                           ),
                         ),
-                ),
-                const SizedBox(height: 16),
-
-                Center(
-                  child: TextButton(
-                    onPressed: () =>
-                        Navigator.pushReplacementNamed(context, '/login'),
-                    child: const Text("Already have an account? Login"),
+                        const SizedBox(height: 18),
+                        FadeSlideIn(
+                          index: 1,
+                          child: SectionCard(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text('I want to', style: Theme.of(context).textTheme.titleSmall),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _RoleButton(
+                                        label: 'Hire help',
+                                        caption: 'Customer',
+                                        icon: Icons.home_repair_service_rounded,
+                                        selected: role == 'customer',
+                                        onTap: () => setState(() => role = 'customer'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: _RoleButton(
+                                        label: 'Offer services',
+                                        caption: 'Technician',
+                                        icon: Icons.handyman_rounded,
+                                        selected: role == 'worker',
+                                        onTap: () => setState(() => role = 'worker'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 20),
+                                TextFormField(
+                                  controller: _usernameController,
+                                  autofillHints: const [AutofillHints.newUsername],
+                                  textInputAction: TextInputAction.next,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Username',
+                                    prefixIcon: Icon(Icons.person_outline_rounded),
+                                  ),
+                                  validator: (v) {
+                                    final t = (v ?? '').trim();
+                                    if (t.isEmpty) return 'Choose a username';
+                                    if (!RegExp(r'^[\w.@+-]+$').hasMatch(t)) {
+                                      return 'Use letters, numbers and . _ - + @ only';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                const SizedBox(height: 14),
+                                TextFormField(
+                                  controller: _phoneController,
+                                  keyboardType: TextInputType.phone,
+                                  autofillHints: const [AutofillHints.telephoneNumber],
+                                  textInputAction: TextInputAction.next,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Phone (optional)',
+                                    hintText: '+251 9…',
+                                    prefixIcon: Icon(Icons.call_outlined),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                TextFormField(
+                                  controller: _passwordController,
+                                  obscureText: _obscurePassword,
+                                  autofillHints: const [AutofillHints.newPassword],
+                                  textInputAction: TextInputAction.next,
+                                  decoration: InputDecoration(
+                                    labelText: 'Password',
+                                    helperText: 'At least 8 characters, not only numbers',
+                                    prefixIcon: const Icon(Icons.lock_outline_rounded),
+                                    suffixIcon: IconButton(
+                                      tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                                      icon: Icon(_obscurePassword
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined),
+                                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                                    ),
+                                  ),
+                                  // Same rules the server enforces (Django's validators).
+                                  validator: (v) {
+                                    final p = v ?? '';
+                                    if (p.length < 8) return 'Use at least 8 characters';
+                                    if (RegExp(r'^\d+$').hasMatch(p)) return "Can't be only numbers";
+                                    return null;
+                                  },
+                                ),
+                                const SizedBox(height: 14),
+                                TextFormField(
+                                  controller: _confirmPasswordController,
+                                  obscureText: _obscurePassword,
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: (_) => busy ? null : _submit(),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Confirm password',
+                                    prefixIcon: Icon(Icons.lock_outline_rounded),
+                                  ),
+                                  validator: (v) =>
+                                      v != _passwordController.text ? "Passwords don't match" : null,
+                                ),
+                                const SizedBox(height: 16),
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: scheme.secondaryContainer.withValues(alpha: 0.6),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(Icons.my_location_rounded, size: 18, color: scheme.primary),
+                                      const SizedBox(width: 10),
+                                      const Expanded(
+                                        child: Text(
+                                          "We'll ask for your location so we can match you with nearby services. You can skip it.",
+                                          style: TextStyle(height: 1.35, fontSize: 13),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                SizedBox(
+                                  height: 52,
+                                  child: FilledButton(
+                                    onPressed: busy ? null : _submit,
+                                    child: busy
+                                        ? SizedBox(
+                                            width: 22,
+                                            height: 22,
+                                            child: CircularProgressIndicator(strokeWidth: 2.4, color: scheme.onPrimary),
+                                          )
+                                        : const Text('Create Account', style: TextStyle(fontSize: 16)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text('Already have an account?', style: TextStyle(color: scheme.onSurfaceVariant)),
+                            TextButton(
+                              onPressed: () => Navigator.pushReplacementNamed(context, '/login'),
+                              child: const Text('Login'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ],
+              ),
             ),
           );
         },
@@ -318,36 +340,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     final username = _usernameController.text.trim();
     final password = _passwordController.text;
-    final confirm = _confirmPasswordController.text;
-
-    if (username.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please fill all fields")),
-      );
-      return;
-    }
-
-    if (password != confirm) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Passwords do not match"),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    if (password.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Password must be at least 6 characters"),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
     final phone = _phoneController.text.trim();
 
     setState(() {
@@ -393,12 +389,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
 class _RoleButton extends StatelessWidget {
   final String label;
+  final String caption;
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
   const _RoleButton({
     required this.label,
+    required this.caption,
     required this.icon,
     required this.selected,
     required this.onTap,
@@ -406,18 +404,34 @@ class _RoleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (selected) {
-      return FilledButton.icon(
-        onPressed: onTap,
-        icon: Icon(icon),
-        label: Text(label),
-      );
-    }
-
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon),
-      label: Text(label),
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        decoration: BoxDecoration(
+          color: selected ? scheme.secondaryContainer : scheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant, width: selected ? 2 : 1),
+        ),
+        child: PressableScale(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: selected ? scheme.primary : scheme.onSurfaceVariant),
+                const SizedBox(height: 10),
+                Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(caption, style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

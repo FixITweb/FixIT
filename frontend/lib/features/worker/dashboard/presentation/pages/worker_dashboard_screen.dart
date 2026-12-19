@@ -9,6 +9,7 @@ import '../../data/datasources/worker_dashboard_api.dart';
 import '../../data/repositories/worker_dashboard_repository.dart';
 import '../../../../../core/network/api_client.dart';
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/fixit_ui.dart';
 
 class WorkerDashboardScreen extends StatelessWidget {
   const WorkerDashboardScreen({super.key});
@@ -91,89 +92,54 @@ class WorkerDashboardView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppTheme.brandHeaderColor,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 32,
-                                backgroundColor:
-                                    Colors.white.withValues(alpha: 0.14),
-                                child: Text(
-                                  dashboard.username.isEmpty
-                                      ? '?'
-                                      : dashboard.username[0].toUpperCase(),
-                                  style: const TextStyle(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Welcome back',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: Colors.white
-                                            .withValues(alpha: 0.82),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      dashboard.username,
-                                      style: const TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                    FadeSlideIn(
+                      child: HeroPanel(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
                               children: [
-                                const Icon(
-                                  Icons.star_rounded,
-                                  color: Color(0xFFFFD166),
-                                  size: 17,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '${dashboard.averageRating.toStringAsFixed(1)} Rating',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
+                                FixAvatar(name: prettyName(dashboard.username), size: 58),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Welcome back',
+                                        style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.72)),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        prettyName(dashboard.username),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTheme.brandHeaderTitleStyle.copyWith(fontSize: 24),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 16),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _HeroChip(
+                                  icon: Icons.star_rounded,
+                                  iconColor: FixColors.accent,
+                                  label: '${formatRating(dashboard.averageRating)} rating',
+                                ),
+                                _HeroChip(
+                                  icon: Icons.handyman_rounded,
+                                  iconColor: const Color(0xFF5EEAD4),
+                                  label: '${dashboard.servicesCount} services live',
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -192,7 +158,7 @@ class WorkerDashboardView extends StatelessWidget {
                             icon: Icons.attach_money,
                             title: 'Total Earnings',
                             value:
-                                '\$${dashboard.totalEarnings.toStringAsFixed(0)}',
+                                formatMoney(dashboard.totalEarnings),
                             subtitle: 'From completed jobs',
                           ),
                         ),
@@ -245,6 +211,36 @@ class WorkerDashboardView extends StatelessWidget {
   }
 }
 
+class _HeroChip extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  const _HeroChip({required this.icon, required this.iconColor, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: iconColor, size: 16),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StatCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -258,54 +254,21 @@ class _StatCard extends StatelessWidget {
     required this.subtitle,
   });
 
+  static const _palettes = {
+    'Total Earnings': [Color(0xFF34D399), Color(0xFF0F766E)],
+    'Active Bookings': [Color(0xFF38BDF8), Color(0xFF2563EB)],
+    'Completed Jobs': [Color(0xFFA78BFA), Color(0xFF7C3AED)],
+    'Services': [Color(0xFFFBBF24), Color(0xFFEA580C)],
+  };
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colorScheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: colorScheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: colorScheme.primary, size: 21),
-          ),
-          const SizedBox(height: 14),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              value,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-          ),
-        ],
-      ),
+    return StatTile(
+      icon: icon,
+      label: title,
+      value: value,
+      caption: subtitle,
+      colors: _palettes[title] ?? const [Color(0xFF2DD4BF), Color(0xFF0F766E)],
     );
   }
 }

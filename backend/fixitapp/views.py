@@ -1,22 +1,26 @@
 import os
 import json
+import math
 import logging
-import requests as http_requests
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.response import Response
-from rest_framework import status
-from django.contrib.auth import authenticate
-from rest_framework_simplejwt.tokens import RefreshToken
-from django.shortcuts import get_object_or_404
-from django.db.models import Avg, Sum, Count
-from django.utils.timezone import now
 from datetime import timedelta
-from rest_framework.decorators import api_view
+
+import requests as http_requests
+from django.contrib.auth import authenticate
+from django.db import connection
+from django.db.models import Avg, Sum, Count
+from django.shortcuts import get_object_or_404
+from django.utils.timezone import now
+from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import JobRequest, Notification, Booking, Rating, Service, User
 from .serializers import (
+    BookingCreateSerializer,
     JobRequestSerializer,
     RegisterSerializer,
     UserProfileSerializer,
@@ -41,17 +45,115 @@ BOOKING_TRANSITIONS = {
 }
 # Customers may remove a booking only before the worker has taken it on.
 CANCELLABLE_BOOKING_STATUSES = {'pending', 'rejected'}
+ACTIVE_BOOKING_STATUSES = ('pending', 'accepted')
+
+# Used for distances when neither the request nor the user has a location.
+DEFAULT_LOCATION = (9.0, 38.7)  # Addis Ababa
+
+AI_PROMPT_MAX_LENGTH = 1000
+
+
+class _IPThrottle(SimpleRateThrottle):
+    """Limits a sign-in style endpoint per client IP. Rates: settings.REST_FRAMEWORK."""
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {'scope': self.scope, 'ident': self.get_ident(request)}
+
+
+class LoginThrottle(_IPThrottle):
+    scope = 'login'
+
+
+class RegisterThrottle(_IPThrottle):
+    scope = 'register'
+
+
+class AIGuideThrottle(SimpleRateThrottle):
+    """The AI guide costs money per call, so limit it per user."""
+    scope = 'ai_guide'
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {'scope': self.scope, 'ident': request.user.pk}
+
+
+def _float_param(request, name, min_value=None, max_value=None):
+    """A float query parameter, or None when absent. Bad values give a 400."""
+    raw = request.GET.get(name)
+    if raw in (None, ''):
+        return None
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        raise ValidationError({name: "Must be a number."})
+    if not math.isfinite(value):
+        raise ValidationError({name: "Must be a number."})
+    if min_value is not None and value < min_value:
+        raise ValidationError({name: f"Must be at least {min_value}."})
+    if max_value is not None and value > max_value:
+        raise ValidationError({name: f"Must be at most {max_value}."})
+    return value
+
+
+def _service_dict(s, distance):
+    return {
+        "id": s.id,
+        "title": s.title,
+        "description": s.description,
+        "category": s.category,
+        "price": s.price,
+        "rating": s.rating,
+        "created_at": s.created_at,
+        "distance": distance,
+        "latitude": s.latitude,
+        "longitude": s.longitude,
+        "worker": {
+            "id": s.worker.id,
+            "username": s.worker.username,
+            "first_name": s.worker.first_name,
+            "last_name": s.worker.last_name,
+        }
+    }
+
+
+def _origin(request):
+    lat = _float_param(request, 'lat', -90, 90)
+    lng = _float_param(request, 'lng', -180, 180)
+    if lat is None or lng is None:
+        lat = getattr(request.user, "latitude", None)
+        lng = getattr(request.user, "longitude", None)
+    if lat is None or lng is None:
+        return DEFAULT_LOCATION
+    return float(lat), float(lng)
+
+
+# HEALTH
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def health(request):
+    """For uptime checks and the hosting platform: is the API and database up?"""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception:
+        logger.exception("Health check: database unavailable")
+        return Response({"status": "error", "database": "unavailable"}, status=503)
+    return Response({"status": "ok", "database": "ok", "time": now()})
+
 
 @api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([RegisterThrottle])
 def register(request):
     serializer = RegisterSerializer(data=request.data)
     if serializer.is_valid():
         serializer.save()
-        return Response({"message": "User created successfully"})
+        return Response({"message": "User created successfully"}, status=201)
     return Response(serializer.errors, status=400)
 
 
 @api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([LoginThrottle])
 def login(request):
     user = authenticate(
         username=request.data.get('username'),
@@ -64,68 +166,67 @@ def login(request):
             "access": str(refresh.access_token),
             "refresh": str(refresh),
             "role": user.role,
+            "user": UserProfileSerializer(user).data,
         })
 
     return Response({"error": "Incorrect username or password."}, status=400)
 
 
-@api_view(['GET', 'PUT'])
+@api_view(['GET', 'PUT', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def profile(request):
-    if request.method == 'PUT':
-        latitude = request.data.get('latitude', None)
-        longitude = request.data.get('longitude', None)
-
-        if latitude is not None:
-            request.user.latitude = latitude
-
-        if longitude is not None:
-            request.user.longitude = longitude
-
-        request.user.save(update_fields=['latitude', 'longitude', 'updated_at'])
+    if request.method in ('PUT', 'PATCH'):
+        serializer = UserProfileSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
 
     return Response(UserProfileSerializer(request.user).data)
+
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated, IsWorker])
 def my_services(request):
-    services = Service.objects.filter(worker=request.user)
+    services = Service.objects.filter(worker=request.user).select_related('worker').order_by('-created_at')
     serializer = ServiceSerializer(services, many=True)
     return Response(serializer.data)
 
-@api_view(['GET', 'POST', 'PUT', 'DELETE'])
+
+@api_view(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
 @permission_classes([IsAuthenticated])
 def services(request, service_id=None):
 
-    if request.method == 'DELETE' and service_id:
+    if request.method in ('PUT', 'PATCH', 'DELETE') and not service_id:
+        return Response({"error": "A service id is required."}, status=405)
+
+    if request.method == 'DELETE':
         service = get_object_or_404(Service, id=service_id)
-        
+
         if service.worker != request.user:
             return Response({"error": "You can only change your own services."}, status=403)
 
         active_bookings = Booking.objects.filter(
             service=service,
-            status__in=['pending', 'accepted']
+            status__in=ACTIVE_BOOKING_STATUSES
         ).count()
-        
+
         if active_bookings > 0:
             return Response({
                 "error": f"Cannot delete service with {active_bookings} active booking(s)"
             }, status=400)
-        
+
         service_title = service.title
         service.delete()
-        
+
         return Response({
             "message": f"Service '{service_title}' deleted successfully"
         })
 
-    if request.method == 'PUT' and service_id:
+    if request.method in ('PUT', 'PATCH'):
         service = get_object_or_404(Service, id=service_id)
-        
+
         if service.worker != request.user:
             return Response({"error": "You can only change your own services."}, status=403)
-        
+
         serializer = ServiceSerializer(service, data=request.data, partial=True)
         if serializer.is_valid():
             serializer.save()
@@ -133,6 +234,8 @@ def services(request, service_id=None):
         return Response(serializer.errors, status=400)
 
     if request.method == 'POST':
+        if service_id:
+            return Response({"error": "Method not allowed."}, status=405)
         if request.user.role != 'worker':
             return Response({"error": "Only workers can add services."}, status=403)
 
@@ -140,22 +243,28 @@ def services(request, service_id=None):
         if serializer.is_valid():
             service = serializer.save(worker=request.user)
 
-            match_services(service)  
+            match_services(service)
 
             return Response(ServiceSerializer(service).data, status=201)
         return Response(serializer.errors, status=400)
 
-    services = Service.objects.all()
+    # GET one service
+    if service_id:
+        service = get_object_or_404(Service.objects.select_related('worker'), id=service_id)
+        lat, lng = _origin(request)
+        return Response(_service_dict(service, calculate_distance(lat, lng, service.latitude, service.longitude)))
+
+    # GET list
+    services = Service.objects.select_related('worker')
     search = request.GET.get('search')
     category = request.GET.get('category')
-    min_price = request.GET.get('min_price')
-    max_price = request.GET.get('max_price')
-    rating = request.GET.get('rating')
+    min_price = _float_param(request, 'min_price', 0)
+    max_price = _float_param(request, 'max_price', 0)
+    rating = _float_param(request, 'rating', 0, 5)
+    radius = _float_param(request, 'radius', 0)
     date = request.GET.get('date')
     sort = request.GET.get('sort')
-    lat = request.GET.get('lat')
-    lng = request.GET.get('lng')
-    radius = request.GET.get('radius')
+    lat, lng = _origin(request)
 
     if search:
         services = services.filter(title__icontains=search)
@@ -163,13 +272,13 @@ def services(request, service_id=None):
     if category:
         services = services.filter(category=category)
 
-    if min_price:
+    if min_price is not None:
         services = services.filter(price__gte=min_price)
 
-    if max_price:
+    if max_price is not None:
         services = services.filter(price__lte=max_price)
 
-    if rating:
+    if rating is not None:
         services = services.filter(rating__gte=rating)
 
     if date == "today":
@@ -178,82 +287,65 @@ def services(request, service_id=None):
     elif date == "this_week":
         services = services.filter(created_at__gte=now() - timedelta(days=7))
 
-    if not lat or not lng:
-        lat = getattr(request.user, "latitude", None)
-        lng = getattr(request.user, "longitude", None)
-
-    if lat is not None and lng is not None:
-        lat = float(lat)
-        lng = float(lng)
-    else:
-        lat = None
-        lng = None
-
     result = []
 
     for s in services:
-        distance = None
+        distance = calculate_distance(lat, lng, s.latitude, s.longitude)
 
-        if lat is not None and lng is not None:
-            distance = calculate_distance(
-                lat, lng,
-                s.latitude, s.longitude
-            )
+        if radius is not None and distance > radius:
+            continue
 
-        else:
-            distance = calculate_distance(
-                9, 38.7,
-                s.latitude, s.longitude
-            )
-            
-        if radius:
-            if distance > float(radius):
-                continue
-
-        result.append({
-            "id": s.id,
-            "title": s.title,
-            "description": s.description,
-            "category": s.category,
-            "price": s.price,
-            "rating": s.rating,
-            "created_at": s.created_at,
-            "distance": distance,
-            "latitude": s.latitude,
-            "longitude": s.longitude,
-            "worker": {
-                "id": s.worker.id,
-                "username": s.worker.username
-            }
-        })
-
+        result.append(_service_dict(s, distance))
 
     if sort == "distance":
-        result = sorted(
-            result,
-            key=lambda x: float('inf') if x["distance"] is None else x["distance"]
-        )
+        result.sort(key=lambda x: x["distance"])
 
     elif sort == "rating":
-        result = sorted(result, key=lambda x: x["rating"], reverse=True)
+        result.sort(key=lambda x: x["rating"], reverse=True)
 
     elif sort == "newest":
-        result = sorted(result, key=lambda x: x["created_at"], reverse=True)
+        result.sort(key=lambda x: x["created_at"], reverse=True)
 
     elif sort == "price_low":
-        result = sorted(result, key=lambda x: x["price"])
+        result.sort(key=lambda x: x["price"])
 
     elif sort == "price_high":
-        result = sorted(result, key=lambda x: x["price"], reverse=True)
+        result.sort(key=lambda x: x["price"], reverse=True)
 
     elif sort == "name":
-        result = sorted(result, key=lambda x: x["title"].lower())
+        result.sort(key=lambda x: x["title"].lower())
 
     return Response(result)
 
+
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def worker_profile(request, worker_id):
+    """A worker's public page: who they are, their rating and their services."""
+    worker = get_object_or_404(User, id=worker_id, role='worker')
+    ratings = Rating.objects.filter(worker=worker).aggregate(avg=Avg('rating'), count=Count('id'))
+    services_qs = Service.objects.filter(worker=worker).select_related('worker').order_by('-created_at')
+    lat, lng = _origin(request)
+    return Response({
+        "id": worker.id,
+        "username": worker.username,
+        "first_name": worker.first_name,
+        "last_name": worker.last_name,
+        "member_since": worker.created_at,
+        "rating": ratings["avg"] or 0,
+        "total_ratings": ratings["count"],
+        "completed_jobs": Booking.objects.filter(service__worker=worker, status='completed').count(),
+        "services": [
+            _service_dict(s, calculate_distance(lat, lng, s.latitude, s.longitude))
+            for s in services_qs
+        ],
+    })
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
 def smart_search(request):
-    query = request.GET.get('q', '').lower()
+    query = request.GET.get('q', '').strip().lower()
 
     if not query:
         return Response({
@@ -261,7 +353,7 @@ def smart_search(request):
             "suggestions": []
         })
 
-    services = Service.objects.all()
+    services = Service.objects.select_related('worker')
 
     results = []
     suggestions = set()
@@ -273,10 +365,11 @@ def smart_search(request):
 
     return Response({
         "results": results,
-        "suggestions": list(suggestions)
+        "suggestions": sorted(suggestions)
     })
 
-#JOB REQUEST
+
+# JOB REQUESTS
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 def job_requests(request):
@@ -288,111 +381,146 @@ def job_requests(request):
         for service in booked_services:
             match_job_request_for_booking(request.user, service)
 
-        data = JobRequest.objects.filter(customer=request.user)
+        data = JobRequest.objects.filter(customer=request.user).order_by('-created_at')
         return Response(JobRequestSerializer(data, many=True).data)
+
+    if request.user.role != 'customer':
+        return Response({"error": "Only customers can post requests."}, status=403)
 
     serializer = JobRequestSerializer(data=request.data)
     if serializer.is_valid():
         job_request = serializer.save(customer=request.user)
 
         match_services_title(job_request)
+        job_request.refresh_from_db()
 
         return Response(JobRequestSerializer(job_request).data, status=201)
 
     return Response(serializer.errors, status=400)
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def delete_job_request(request, id):
+    job_request = get_object_or_404(JobRequest, id=id, customer=request.user)
+    job_request.delete()
+    return Response({"message": "Request deleted"})
+
 
 # NOTIFICATIONS
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def notifications_list(request):
 
-    data = Notification.objects.filter(user=request.user).order_by('-created_at')
+    data = (
+        Notification.objects.filter(user=request.user)
+        .select_related('user', 'service')
+        .order_by('-created_at')
+    )
 
     return Response([
         {
             "id": n.id,
             "user": n.user.username,
             "message": n.message,
-            "service_id": n.service.id if n.service else None,
+            "service_id": n.service_id,
+            "service_title": n.service.title if n.service else None,
             "is_read": n.is_read,
             "created_at": n.created_at,
         }
         for n in data
     ])
 
+
 @api_view(['PUT'])
 @permission_classes([IsAuthenticated])
 def mark_as_read(request, id):
     notification = get_object_or_404(Notification, id=id, user=request.user)
     notification.is_read = True
-    notification.save()
+    notification.save(update_fields=['is_read'])
     return Response({"message": "Marked as read"})
 
+
+@api_view(['PUT', 'POST'])
+@permission_classes([IsAuthenticated])
+def mark_all_as_read(request):
+    updated = Notification.objects.filter(user=request.user, is_read=False).update(is_read=True)
+    return Response({"message": "All marked as read", "updated": updated})
+
+
 # BOOKINGS
+def _bookings_for(user):
+    qs = Booking.objects.select_related('service', 'service__worker', 'customer').order_by('-created_at')
+    if user.role == 'customer':
+        return qs.filter(customer=user)
+    return qs.filter(service__worker=user)
+
+
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 def bookings(request):
 
-    #GET
     if request.method == 'GET':
-
-        if request.user.role == 'customer':
-            bookings_qs = Booking.objects.filter(
-                customer=request.user
-            ).select_related('service', 'service__worker', 'customer')
-        else:
-            bookings_qs = Booking.objects.filter(
-                service__worker=request.user
-            ).select_related('service', 'service__worker', 'customer')
-
         serializer = BookingSerializer(
-            bookings_qs,
+            _bookings_for(request.user),
             many=True,
             context={"request": request}
         )
         return Response(serializer.data)
 
+    # POST
+    if request.user.role != 'customer':
+        return Response({"error": "Only customers can book"}, status=403)
 
-    # POST 
-    if request.method == 'POST':
+    data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
+    if not data.get('service_id') and data.get('service'):
+        data['service_id'] = data.get('service')
+    if not data.get('service_id'):
+        return Response({"error": "service_id is required"}, status=400)
 
-        if request.user.role != 'customer':
-            return Response({"error": "Only customers can book"}, status=403)
+    payload = BookingCreateSerializer(data=data)
+    if not payload.is_valid():
+        if 'service_id' in payload.errors:
+            return Response({"error": "service_id must be a valid service id."}, status=400)
+        return Response(payload.errors, status=400)
 
-        service_id = request.data.get('service_id') or request.data.get('service')
+    service = get_object_or_404(Service, id=payload.validated_data['service_id'])
 
-        if not service_id:
-            return Response({"error": "service_id is required"}, status=400)
+    if Booking.objects.filter(
+        service=service, customer=request.user, status__in=ACTIVE_BOOKING_STATUSES
+    ).exists():
+        return Response({
+            "error": "You already have an active booking for this service."
+        }, status=400)
 
-        service = get_object_or_404(Service, id=service_id)
+    booking = Booking.objects.create(
+        service=service,
+        customer=request.user,
+        note=payload.validated_data.get('note') or '',
+        scheduled_for=payload.validated_data.get('scheduled_for'),
+    )
+    match_job_request_for_booking(request.user, service)
 
+    Notification.objects.create(
+        user=service.worker,
+        service=service,
+        message="New booking request"
+    )
 
-        booking = Booking.objects.create(
-            service=service,
-            customer=request.user
-        )
-        match_job_request_for_booking(request.user, service)
+    serializer = BookingSerializer(
+        booking,
+        context={"request": request}
+    )
 
-        Notification.objects.create(
-            user=service.worker,
-            service=service,
-            message="New booking request"
-        )
-
-        serializer = BookingSerializer(
-            booking,
-            context={"request": request}
-        )
-
-        return Response(serializer.data, status=201)
+    return Response(serializer.data, status=201)
 
 
 # UPDATE BOOKING
-@api_view(['PUT'])
+@api_view(['PUT', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def update_booking(request, id):
 
-    booking = get_object_or_404(Booking, id=id)
+    booking = get_object_or_404(Booking.objects.select_related('service__worker', 'customer'), id=id)
 
     if booking.service.worker != request.user:
         return Response({"error": "Only the worker for this booking can change it."}, status=403)
@@ -422,7 +550,8 @@ def update_booking(request, id):
     )
     return Response(serializer.data)
 
-#Delete Booking
+
+# DELETE BOOKING
 @api_view(['DELETE'])
 @permission_classes([IsAuthenticated])
 def delete_booking(request, id):
@@ -441,7 +570,8 @@ def delete_booking(request, id):
 
     return Response({"message": "Booking deleted successfully"}, status=200)
 
-# RATINGS 
+
+# RATINGS
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def create_rating(request):
@@ -451,7 +581,7 @@ def create_rating(request):
 
     worker_id = request.data.get('worker_id')
     rating_value = request.data.get('rating')
-    review = request.data.get('review', '')
+    review = request.data.get('review', '') or ''
 
     if not worker_id or not rating_value:
         return Response({"error": "Please choose a star rating."}, status=400)
@@ -462,8 +592,11 @@ def create_rating(request):
     except (TypeError, ValueError):
         return Response({"error": "Rating must be between 1 and 5 stars."}, status=400)
 
-    if rating_value < 1 or rating_value > 5:
+    if not math.isfinite(rating_value) or rating_value < 1 or rating_value > 5:
         return Response({"error": "Rating must be between 1 and 5 stars."}, status=400)
+
+    if len(str(review)) > 2000:
+        return Response({"error": "Please keep your review under 2000 characters."}, status=400)
 
     completed_bookings = Booking.objects.filter(
         customer=request.user,
@@ -485,7 +618,7 @@ def create_rating(request):
     )
 
     booking.is_rated = True
-    booking.save()
+    booking.save(update_fields=['is_rated', 'updated_at'])
 
     avg = Rating.objects.filter(worker_id=worker_id).aggregate(
         Avg("rating")
@@ -498,11 +631,13 @@ def create_rating(request):
         "average_rating": avg
     }, status=201)
 
-#GET RATINGS
+
+# GET RATINGS
 @api_view(['GET'])
+@permission_classes([AllowAny])
 def get_ratings(request, worker_id):
 
-    ratings = Rating.objects.filter(worker_id=worker_id).order_by("-created_at")
+    ratings = Rating.objects.filter(worker_id=worker_id).select_related('customer').order_by("-created_at")
 
     avg = ratings.aggregate(Avg("rating"))["rating__avg"]
 
@@ -522,10 +657,12 @@ def get_ratings(request, worker_id):
 
     response = Response(ratings_list)
     response['X-Average-Rating'] = str(avg or 0)
-    response['X-Total-Ratings'] = str(ratings.count())
+    response['X-Total-Ratings'] = str(len(ratings_list))
     return response
 
+
 @api_view(['GET'])
+@permission_classes([AllowAny])
 def categories(request):
     categories = (
         Service.objects
@@ -536,6 +673,7 @@ def categories(request):
         .order_by('category')
     )
     return Response(categories)
+
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
@@ -550,16 +688,16 @@ def worker_dashboard(request):
     total_services = services.count()
 
     bookings = Booking.objects.filter(service__worker=user)
-    active_bookings = bookings.filter(status__in=["pending", "accepted"]).count()
-    completed_bookings = bookings.filter(status="completed").count()
+    counts = {
+        row['status']: row['n']
+        for row in bookings.values('status').annotate(n=Count('id'))
+    }
 
     total_earnings = bookings.filter(status="completed").aggregate(
         total=Sum("service__price")
     )["total"] or 0
 
-    ratings_qs = Rating.objects.filter(worker=user)
-
-    rating_data = ratings_qs.aggregate(
+    rating_data = Rating.objects.filter(worker=user).aggregate(
         avg_rating=Avg("rating"),
         total_ratings=Count("id")
     )
@@ -569,17 +707,41 @@ def worker_dashboard(request):
         "rating": rating_data["avg_rating"] or 0,
         "total_ratings": rating_data.get("total_ratings", 0),
         "total_earnings": total_earnings,
-        "active_bookings": active_bookings,
-        "completed_bookings": completed_bookings,
+        "active_bookings": counts.get('pending', 0) + counts.get('accepted', 0),
+        "pending_bookings": counts.get('pending', 0),
+        "accepted_bookings": counts.get('accepted', 0),
+        "completed_bookings": counts.get('completed', 0),
+        "rejected_bookings": counts.get('rejected', 0),
         "total_services": total_services,
     })
 
+
+def _clean_guide(data):
+    """Keep only well-formed steps: a list of {title, description} strings."""
+    if isinstance(data, dict):
+        data = data.get('steps') or data.get('guide') or []
+    if not isinstance(data, list):
+        return []
+    steps = []
+    for item in data:
+        if isinstance(item, dict) and item.get('title') and item.get('description'):
+            steps.append({"title": str(item['title']).strip(), "description": str(item['description']).strip()})
+    return steps
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AIGuideThrottle])
 def ai_guide(request):
     user_prompt = request.data.get('user_prompt')
-    if not user_prompt:
+    if not user_prompt or not str(user_prompt).strip():
         return Response({"status": "error", "message": "user_prompt is required"}, status=400)
+    user_prompt = str(user_prompt).strip()
+    if len(user_prompt) > AI_PROMPT_MAX_LENGTH:
+        return Response({
+            "status": "error",
+            "message": f"Please describe the problem in under {AI_PROMPT_MAX_LENGTH} characters."
+        }, status=400)
 
     api_key = os.environ.get("OPENROUTER_API_KEY", "")
     if not api_key:
@@ -595,6 +757,8 @@ def ai_guide(request):
             "You must respond strictly with a valid JSON array of objects. Each object must represent one step "
             "of the fix and contain two keys: 'title' (a short, bold-worthy title without markdown symbols) and "
             "'description' (the detailed action required, plain text, no markdown). "
+            "If the fix is dangerous (mains electricity, gas, structural work), the first step must say to "
+            "stop and call a qualified technician. "
             "Do not include any conversational text outside the JSON array."
         )
 
@@ -605,7 +769,7 @@ def ai_guide(request):
                 "Content-Type": "application/json",
             },
             json={
-                "model": "openai/gpt-4o-mini",
+                "model": os.environ.get("OPENROUTER_MODEL", "openai/gpt-4o-mini"),
                 "messages": [
                     {"role": "system", "content": system_instruction},
                     {"role": "user", "content": f"User Issue: {user_prompt}"},
@@ -624,7 +788,9 @@ def ai_guide(request):
         if raw_text.endswith("```"):
             raw_text = raw_text[:-3]
 
-        guide_data = json.loads(raw_text.strip())
+        guide_data = _clean_guide(json.loads(raw_text.strip()))
+        if not guide_data:
+            raise ValueError("AI guide returned no usable steps")
 
         return Response({
             "status": "success",
@@ -637,4 +803,3 @@ def ai_guide(request):
             "status": "error",
             "message": "Couldn't create a guide right now. Please try again."
         }, status=502)
-

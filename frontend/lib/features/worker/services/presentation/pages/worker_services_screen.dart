@@ -11,6 +11,7 @@ import '../../../../services/data/models/service_model.dart';
 import '../../../../../core/utils/location_helper.dart';
 import '../../../../../shared/widgets/service_location_selector.dart';
 import 'package:latlong2/latlong.dart';
+import '../../../../../shared/widgets/fixit_ui.dart';
 
 class WorkerServicesScreen extends StatelessWidget {
   const WorkerServicesScreen({super.key});
@@ -31,265 +32,95 @@ class WorkerServicesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text("My Services"),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () =>
-                context.read<WorkerServicesBloc>().add(LoadWorkerServices()),
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () => context.read<WorkerServicesBloc>().add(LoadWorkerServices()),
           ),
         ],
       ),
       body: BlocConsumer<WorkerServicesBloc, WorkerServicesState>(
         listener: (context, state) {
-          if (state is WorkerServiceAdded ||
-              state is WorkerServiceUpdated ||
-              state is WorkerServiceDeleted) {
-            final msg = state is WorkerServiceAdded
-                ? (state).message
-                : state is WorkerServiceUpdated
-                    ? (state).message
-                    : (state as WorkerServiceDeleted).message;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(msg), backgroundColor: Colors.green),
-            );
-          } else if (state is WorkerServicesError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                  content: Text(state.message), backgroundColor: Colors.red),
+          String? msg;
+          var error = false;
+          if (state is WorkerServiceAdded) msg = state.message;
+          if (state is WorkerServiceUpdated) msg = state.message;
+          if (state is WorkerServiceDeleted) msg = state.message;
+          if (state is WorkerServiceActionFailed) {
+            msg = state.message;
+            error = true;
+          }
+          if (msg == null) return;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(msg), backgroundColor: error ? scheme.error : null));
+        },
+        // Keep the list on screen while saving; only the first load shows a spinner.
+        buildWhen: (prev, next) =>
+            next is WorkerServicesLoaded ||
+            next is WorkerServicesError ||
+            (next is WorkerServicesLoading && prev is! WorkerServicesLoaded),
+        builder: (context, state) {
+          if (state is WorkerServicesError) {
+            return EmptyView(
+              icon: Icons.wifi_off_rounded,
+              title: "Couldn't load your services",
+              body: state.message,
+              action: FilledButton(
+                onPressed: () => context.read<WorkerServicesBloc>().add(LoadWorkerServices()),
+                child: const Text('Try again'),
+              ),
             );
           }
-        },
-        builder: (context, state) {
-          if (state is WorkerServicesLoading) {
+          if (state is! WorkerServicesLoaded) {
             return const Center(child: CircularProgressIndicator());
           }
-
-          if (state is WorkerServicesError) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                  const SizedBox(height: 16),
-                  Text(state.message),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () => context
-                        .read<WorkerServicesBloc>()
-                        .add(LoadWorkerServices()),
-                    child: const Text('Retry'),
+          if (state.services.isEmpty) {
+            return EmptyView(
+              icon: Icons.handyman_rounded,
+              title: 'No Services Yet',
+              body: 'Add your first service so nearby customers can find and book you.',
+              action: FilledButton.icon(
+                onPressed: () => showServiceEditor(context),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add Service'),
+              ),
+            );
+          }
+          return RefreshIndicator(
+            onRefresh: () async => context.read<WorkerServicesBloc>().add(LoadWorkerServices()),
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+              itemCount: state.services.length,
+              itemBuilder: (context, index) {
+                final service = state.services[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: FadeSlideIn(
+                    index: index,
+                    child: _ServiceCard(
+                      service: service,
+                      onEdit: () => showServiceEditor(context, service: service),
+                      onDelete: () => _confirmDelete(context, service),
+                    ),
                   ),
-                ],
-              ),
-            );
-          }
-
-          if (state is WorkerServicesLoaded) {
-            if (state.services.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.work_outline,
-                        size: 80, color: Theme.of(context).colorScheme.outlineVariant),
-                    const SizedBox(height: 16),
-                    Text(
-                      "No Services Yet",
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      "Add your first service to start earning",
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton.icon(
-                      onPressed: () => _showServiceDialog(context),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add Service'),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            return RefreshIndicator(
-              onRefresh: () async =>
-                  context.read<WorkerServicesBloc>().add(LoadWorkerServices()),
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: state.services.length,
-                itemBuilder: (context, index) {
-                  final service = state.services[index];
-                  return _ServiceCard(
-                    service: service,
-                    onEdit: () => _showServiceDialog(context, service: service),
-                    onDelete: () => _confirmDelete(context, service),
-                  );
-                },
-              ),
-            );
-          }
-
-          return const SizedBox.shrink();
+                );
+              },
+            ),
+          );
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showServiceDialog(context),
-        icon: const Icon(Icons.add),
+        onPressed: () => showServiceEditor(context),
+        icon: const Icon(Icons.add_rounded),
         label: const Text('Add Service'),
       ),
       bottomNavigationBar: const WorkerBottomNav(currentIndex: 1),
-    );
-  }
-
-  void _showServiceDialog(BuildContext context, {ServiceModel? service}) {
-    final isEdit = service != null;
-    final titleCtrl = TextEditingController(text: service?.title ?? '');
-    final priceCtrl = TextEditingController(
-        text: service != null ? service.price.toStringAsFixed(0) : '');
-    final descCtrl = TextEditingController(text: service?.description ?? '');
-    String selectedCategory = service?.category ?? 'Plumbing';
-    LatLng? selectedLocation = service != null &&
-            LocationHelper.isValidCoordinates(
-              service.latitude,
-              service.longitude,
-            )
-        ? LatLng(service.latitude, service.longitude)
-        : null;
-
-    final categories = [
-      'Plumbing',
-      'Electrical',
-      'Cleaning',
-      'Carpentry',
-      'Painting',
-      'Moving',
-      'Gardening',
-      'Appliance Repair',
-      'Other'
-    ];
-
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(isEdit ? 'Edit Service' : 'Add New Service'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Service Title',
-                    hintText: 'e.g., Sink Repair',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: selectedCategory,
-                  decoration: const InputDecoration(
-                    labelText: 'Category',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: categories
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                      .toList(),
-                  onChanged: (v) => setState(() => selectedCategory = v!),
-                ),
-                const SizedBox(height: 12),
-                ServiceLocationSelector(
-                  location: selectedLocation,
-                  onChanged: (location) =>
-                      setState(() => selectedLocation = location),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: priceCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Price (\$)',
-                    hintText: 'e.g., 50',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Description',
-                    hintText: 'Describe your service...',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (titleCtrl.text.isEmpty ||
-                    priceCtrl.text.isEmpty ||
-                    descCtrl.text.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Please fill all fields')),
-                  );
-                  return;
-                }
-                if (selectedLocation == null ||
-                    !LocationHelper.isValidCoordinates(
-                      selectedLocation!.latitude,
-                      selectedLocation!.longitude,
-                    )) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Choose a valid service location'),
-                    ),
-                  );
-                  return;
-                }
-                final price = double.tryParse(priceCtrl.text) ?? 0.0;
-                if (isEdit) {
-                  context.read<WorkerServicesBloc>().add(UpdateWorkerService(
-                        id: service.id,
-                        title: titleCtrl.text,
-                        category: selectedCategory,
-                        price: price,
-                        description: descCtrl.text,
-                        latitude: selectedLocation!.latitude,
-                        longitude: selectedLocation!.longitude,
-                      ));
-                } else {
-                  context.read<WorkerServicesBloc>().add(AddWorkerService(
-                        title: titleCtrl.text,
-                        category: selectedCategory,
-                        price: price,
-                        description: descCtrl.text,
-                        latitude: selectedLocation!.latitude,
-                        longitude: selectedLocation!.longitude,
-                      ));
-                }
-                Navigator.pop(dialogCtx);
-              },
-              child: Text(isEdit ? 'Update' : 'Add Service'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -297,22 +128,17 @@ class WorkerServicesView extends StatelessWidget {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Delete Service'),
-        content: Text('Delete "${service.title}"? This cannot be undone.'),
+        title: const Text('Delete service?'),
+        content: Text('"${service.title}" will disappear from search. This cannot be undone.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Cancel'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(dialogCtx).colorScheme.error,
               foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
             ),
             onPressed: () {
-              context
-                  .read<WorkerServicesBloc>()
-                  .add(DeleteWorkerService(service.id));
+              context.read<WorkerServicesBloc>().add(DeleteWorkerService(service.id));
               Navigator.pop(dialogCtx);
             },
             child: const Text('Delete'),
@@ -323,88 +149,279 @@ class WorkerServicesView extends StatelessWidget {
   }
 }
 
+/// Opens the add/edit form as a bottom sheet.
+void showServiceEditor(BuildContext context, {ServiceModel? service}) {
+  final bloc = context.read<WorkerServicesBloc>();
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => BlocProvider.value(value: bloc, child: _ServiceEditor(service: service)),
+  );
+}
+
+class _ServiceEditor extends StatefulWidget {
+  final ServiceModel? service;
+  const _ServiceEditor({this.service});
+
+  @override
+  State<_ServiceEditor> createState() => _ServiceEditorState();
+}
+
+class _ServiceEditorState extends State<_ServiceEditor> {
+  static const _defaultCategories = [
+    'Plumbing', 'Electrical', 'Appliances', 'Phone Repair', 'Carpentry', 'Painting', 'Cleaning',
+  ];
+
+  final _form = GlobalKey<FormState>();
+  late final _title = TextEditingController(text: widget.service?.title ?? '');
+  late final _category = TextEditingController(text: widget.service?.category ?? '');
+  late final _price = TextEditingController(
+      text: widget.service == null ? '' : widget.service!.price.toStringAsFixed(widget.service!.price % 1 == 0 ? 0 : 2));
+  late final _desc = TextEditingController(text: widget.service?.description ?? '');
+  LatLng? _location;
+  bool _locationMissing = false;
+  List<String> _categories = _defaultCategories;
+
+  bool get _isEdit => widget.service != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = widget.service;
+    if (s != null && LocationHelper.isValidCoordinates(s.latitude, s.longitude)) {
+      _location = LatLng(s.latitude, s.longitude);
+    }
+    // Suggest the categories already in use, so customers' filters match.
+    context.read<WorkerServicesBloc>().serviceRepository.getCategories().then((live) {
+      if (!mounted) return;
+      setState(() => _categories = {...live, ..._defaultCategories}.toList());
+    }).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_title, _category, _price, _desc]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _submit() {
+    final valid = _form.currentState!.validate();
+    setState(() => _locationMissing = _location == null);
+    if (!valid || _location == null) return;
+    final price = double.parse(_price.text.trim());
+    final bloc = context.read<WorkerServicesBloc>();
+    if (_isEdit) {
+      bloc.add(UpdateWorkerService(
+        id: widget.service!.id,
+        title: _title.text.trim(),
+        category: _category.text.trim(),
+        price: price,
+        description: _desc.text.trim(),
+        latitude: _location!.latitude,
+        longitude: _location!.longitude,
+      ));
+    } else {
+      bloc.add(AddWorkerService(
+        title: _title.text.trim(),
+        category: _category.text.trim(),
+        price: price,
+        description: _desc.text.trim(),
+        latitude: _location!.latitude,
+        longitude: _location!.longitude,
+      ));
+    }
+    Navigator.pop(context);
+  }
+
+  String? _required(String? v, String what) => (v ?? '').trim().isEmpty ? 'Enter $what' : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.9,
+        maxChildSize: 0.95,
+        builder: (context, scroll) => Form(
+          key: _form,
+          child: ListView(
+            controller: scroll,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+            children: [
+              Text(_isEdit ? 'Edit service' : 'Add a service', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text('Customers see this when they search near you.', style: TextStyle(color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 18),
+              TextFormField(
+                controller: _title,
+                maxLength: 120,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'Title', hintText: 'e.g. Kitchen sink & pipe repair'),
+                validator: (v) => _required(v, 'a title'),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _category,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'Category'),
+                validator: (v) => _required(v, 'a category'),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in _categories)
+                    ChoiceChip(
+                      label: Text(c),
+                      selected: _category.text.trim().toLowerCase() == c.toLowerCase(),
+                      onSelected: (_) => setState(() => _category.text = c),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _price,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'Starting price', prefixText: '\$ '),
+                validator: (v) {
+                  final n = double.tryParse((v ?? '').trim());
+                  if (n == null) return 'Enter a price, e.g. 25';
+                  if (n < 0) return "Price can't be negative";
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _desc,
+                minLines: 3,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  labelText: 'Description',
+                  hintText: 'What you do, what tools you bring, how fast you can come…',
+                  alignLabelWithHint: true,
+                ),
+                validator: (v) => _required(v, 'a short description'),
+              ),
+              const SizedBox(height: 16),
+              ServiceLocationSelector(
+                location: _location,
+                onChanged: (loc) => setState(() {
+                  _location = loc;
+                  _locationMissing = false;
+                }),
+              ),
+              if (_locationMissing)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, left: 4),
+                  child: Text('Choose where you work from', style: TextStyle(color: scheme.error, fontSize: 12.5)),
+                ),
+              const SizedBox(height: 22),
+              FilledButton(onPressed: _submit, child: Text(_isEdit ? 'Save changes' : 'Publish service')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ServiceCard extends StatelessWidget {
   final ServiceModel service;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
-  const _ServiceCard({
-    required this.service,
-    required this.onEdit,
-    required this.onDelete,
-  });
+  const _ServiceCard({required this.service, required this.onEdit, required this.onDelete});
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(16),
-        leading: CircleAvatar(
-          radius: 24,
-          backgroundColor: const Color(0xFF14B8A6),
-          child: Text(
-            service.category.substring(0, 1).toUpperCase(),
-            style: const TextStyle(
-                color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-        ),
-        title: Text(
-          service.title,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            Text(
-              '\$${service.price.toStringAsFixed(0)} • ${service.category}',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+    final scheme = Theme.of(context).colorScheme;
+    return SectionCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 70,
+            decoration: BoxDecoration(
+              gradient: categoryGradient(service.category),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
             ),
-            const SizedBox(height: 4),
-            Row(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
               children: [
-                const Icon(Icons.star, color: Colors.amber, size: 16),
-                Text(' ${service.rating.toStringAsFixed(1)}'),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(service.category,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+                const Spacer(),
+                RatingPill(rating: service.rating),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              service.description,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 12,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(service.title,
+                          maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text(formatMoney(service.price),
+                          style: const TextStyle(fontFamily: 'SpaceGrotesk', fontSize: 19, fontWeight: FontWeight.w700)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(service.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13.5, height: 1.35)),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton.icon(
+                      onPressed: onEdit,
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('Edit'),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: scheme.error),
+                      onPressed: onDelete,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                      label: const Text('Delete'),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
-        ),
-        trailing: PopupMenuButton<String>(
-          onSelected: (value) {
-            if (value == 'edit') onEdit();
-            if (value == 'delete') onDelete();
-          },
-          itemBuilder: (_) => [
-            const PopupMenuItem(
-              value: 'edit',
-              child: Row(children: [
-                Icon(Icons.edit, size: 18),
-                SizedBox(width: 8),
-                Text('Edit'),
-              ]),
-            ),
-            const PopupMenuItem(
-              value: 'delete',
-              child: Row(children: [
-                Icon(Icons.delete, size: 18, color: Colors.red),
-                SizedBox(width: 8),
-                Text('Delete', style: TextStyle(color: Colors.red)),
-              ]),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

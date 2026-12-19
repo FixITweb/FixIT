@@ -4,10 +4,11 @@ from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import SimpleTestCase
 from rest_framework.test import APITestCase
 
-from .models import Booking, JobRequest, Service
+from .models import Booking, JobRequest, Notification, Rating, Service
 
 
 class BookingRequestStatusTests(APITestCase):
@@ -274,6 +275,9 @@ class RatingInputTests(APITestCase):
 
 
 class RegisterPasswordTests(APITestCase):
+    def setUp(self):
+        cache.clear()  # throttle counters live in the cache
+
     def register(self, password):
         return self.client.post(
             "/api/auth/register/",
@@ -289,7 +293,7 @@ class RegisterPasswordTests(APITestCase):
         self.assertFalse(get_user_model().objects.filter(username="newuser").exists())
 
     def test_strong_password_is_accepted(self):
-        self.assertEqual(self.register("Plumb-Sink-42!").status_code, 200)
+        self.assertEqual(self.register("Plumb-Sink-42!").status_code, 201)
 
 
 class AIGuideTests(APITestCase):
@@ -382,3 +386,181 @@ class SettingsFromEnvironmentTests(SimpleTestCase):
             storages["staticfiles"]["BACKEND"],
             "whitenoise.storage.CompressedManifestStaticFilesStorage",
         )
+
+
+class ApiTestBase(APITestCase):
+    """A worker with one service and two customers, all logged out."""
+
+    def setUp(self):
+        cache.clear()
+        User = get_user_model()
+        self.customer = User.objects.create_user(
+            username="customer", password="test-password", role="customer", phone_number="0911"
+        )
+        self.other = User.objects.create_user(
+            username="other", password="test-password", role="customer"
+        )
+        self.worker = User.objects.create_user(
+            username="worker", password="test-password", role="worker", phone_number="0922"
+        )
+        self.service = Service.objects.create(
+            worker=self.worker, title="Sink repair", description="Leaks",
+            category="Plumbing", price=15, latitude=9.0, longitude=38.7,
+        )
+
+    def as_user(self, user):
+        self.client.force_authenticate(user)
+        return self.client
+
+
+class InputValidationTests(ApiTestBase):
+    def test_bad_list_filters_give_400_not_500(self):
+        client = self.as_user(self.customer)
+        for query in ("min_price=abc", "max_price=x", "rating=abc", "rating=9",
+                      "lat=abc&lng=1", "lat=95&lng=1", "radius=abc", "radius=-1"):
+            self.assertEqual(client.get("/api/services/?" + query).status_code, 400, query)
+
+    def test_valid_list_filters_still_work(self):
+        client = self.as_user(self.customer)
+        response = client.get("/api/services/?min_price=10&max_price=20&rating=0&lat=9&lng=38.7&radius=5&sort=distance")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([s["id"] for s in response.data], [self.service.id])
+
+    def test_service_price_and_location_are_range_checked(self):
+        client = self.as_user(self.worker)
+        base = {"title": "T", "description": "D", "category": "C", "price": 5, "latitude": 9, "longitude": 38}
+        for bad in ({"price": -1}, {"latitude": 91}, {"longitude": -181}, {"category": "  "}):
+            self.assertEqual(client.post("/api/services/", {**base, **bad}, format="json").status_code, 400, bad)
+        response = client.put(f"/api/services/{self.service.id}/", {"price": -3}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_job_request_budget_cannot_be_negative(self):
+        response = self.as_user(self.customer).post(
+            "/api/requests/", {"title": "t", "description": "d", "category": "c", "budget": -1}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_workers_cannot_post_job_requests(self):
+        response = self.as_user(self.worker).post(
+            "/api/requests/", {"title": "t", "description": "d", "category": "c", "budget": 1}, format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_customer_can_delete_only_own_request(self):
+        req = JobRequest.objects.create(customer=self.customer, title="t", description="d", category="c", budget=1)
+        self.assertEqual(self.as_user(self.other).delete(f"/api/requests/{req.id}/").status_code, 404)
+        self.assertEqual(self.as_user(self.customer).delete(f"/api/requests/{req.id}/").status_code, 200)
+
+    def test_profile_update_validates_and_saves_contact_details(self):
+        client = self.as_user(self.customer)
+        self.assertEqual(client.put("/api/auth/profile/", {"latitude": "abc"}, format="json").status_code, 400)
+        self.assertEqual(client.put("/api/auth/profile/", {"latitude": 999}, format="json").status_code, 400)
+        response = client.put("/api/auth/profile/", {"first_name": "Hana", "phone_number": "0933", "role": "worker"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.customer.refresh_from_db()
+        self.assertEqual((self.customer.first_name, self.customer.phone_number), ("Hana", "0933"))
+        self.assertEqual(self.customer.role, "customer")  # role can't be changed here
+
+    def test_rating_nan_is_rejected(self):
+        response = self.as_user(self.customer).post(
+            "/api/ratings/", {"worker_id": self.worker.id, "rating": "nan"}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+
+class BookingCreationTests(ApiTestBase):
+    def test_bad_service_id_gives_400(self):
+        response = self.as_user(self.customer).post("/api/bookings/", {"service_id": "abc"}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_no_duplicate_active_booking(self):
+        client = self.as_user(self.customer)
+        self.assertEqual(client.post("/api/bookings/", {"service_id": self.service.id}, format="json").status_code, 201)
+        self.assertEqual(client.post("/api/bookings/", {"service_id": self.service.id}, format="json").status_code, 400)
+        Booking.objects.update(status="completed")
+        self.assertEqual(client.post("/api/bookings/", {"service_id": self.service.id}, format="json").status_code, 201)
+
+    def test_note_and_schedule_are_saved_and_returned(self):
+        response = self.as_user(self.customer).post(
+            "/api/bookings/",
+            {"service_id": self.service.id, "note": "Kitchen tap", "scheduled_for": "2027-01-05T09:00:00Z"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["note"], "Kitchen tap")
+        self.assertTrue(response.data["scheduled_for"].startswith("2027-01-05T09:00"))
+
+    def test_worker_does_not_see_customer_email(self):
+        self.customer.email = "private@example.com"
+        self.customer.save()
+        Booking.objects.create(service=self.service, customer=self.customer)
+        data = self.as_user(self.worker).get("/api/bookings/").data
+        self.assertNotIn("email", data[0]["customer"])
+        self.assertEqual(data[0]["customerPhone"], "0911")
+
+
+class NewEndpointTests(ApiTestBase):
+    def test_health_is_public(self):
+        response = self.client.get("/api/health/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "ok")
+
+    def test_get_single_service(self):
+        client = self.as_user(self.customer)
+        response = client.get(f"/api/services/{self.service.id}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["id"], self.service.id)
+        self.assertIn("distance", response.data)
+        self.assertEqual(client.get("/api/services/999/").status_code, 404)
+
+    def test_worker_profile(self):
+        Rating.objects.create(worker=self.worker, customer=self.customer, rating=4, review="ok")
+        response = self.as_user(self.customer).get(f"/api/workers/{self.worker.id}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["total_ratings"], 1)
+        self.assertEqual(len(response.data["services"]), 1)
+        self.assertEqual(self.as_user(self.customer).get(f"/api/workers/{self.customer.id}/").status_code, 404)
+
+    def test_mark_all_notifications_read_only_touches_own(self):
+        Notification.objects.create(user=self.worker, service=self.service, message="a")
+        Notification.objects.create(user=self.worker, service=self.service, message="b")
+        theirs = Notification.objects.create(user=self.customer, service=self.service, message="c")
+        response = self.as_user(self.worker).put("/api/notifications/read-all/")
+        self.assertEqual(response.data["updated"], 2)
+        theirs.refresh_from_db()
+        self.assertFalse(theirs.is_read)
+
+    def test_login_returns_profile(self):
+        response = self.client.post("/api/auth/login/", {"username": "worker", "password": "test-password"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["user"]["username"], "worker")
+        self.assertEqual(response.data["role"], "worker")
+
+    def test_login_is_throttled(self):
+        statuses = [
+            self.client.post("/api/auth/login/", {"username": "worker", "password": "wrong"}, format="json").status_code
+            for _ in range(12)
+        ]
+        self.assertIn(429, statuses)
+
+    def test_dashboard_counts_by_status(self):
+        Booking.objects.create(service=self.service, customer=self.customer, status="pending")
+        Booking.objects.create(service=self.service, customer=self.other, status="completed")
+        data = self.as_user(self.worker).get("/api/worker/dashboard/").data
+        self.assertEqual((data["pending_bookings"], data["completed_bookings"], data["active_bookings"]), (1, 1, 1))
+        self.assertEqual(data["total_earnings"], 15)
+
+
+class AIGuideInputTests(ApiTestBase):
+    def test_overlong_prompt_is_rejected_before_calling_upstream(self):
+        response = self.as_user(self.customer).post("/api/ai-guide/", {"user_prompt": "x" * 1001}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    @mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"})
+    @mock.patch("fixitapp.views.http_requests.post")
+    def test_malformed_steps_are_dropped(self, post):
+        post.return_value.json.return_value = {"choices": [{"message": {"content":
+            '[{"title": "Turn off water", "description": "Close the valve."}, {"oops": 1}, "junk"]'}}]}
+        response = self.as_user(self.customer).post("/api/ai-guide/", {"user_prompt": "leak"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["guide"], [{"title": "Turn off water", "description": "Close the valve."}])

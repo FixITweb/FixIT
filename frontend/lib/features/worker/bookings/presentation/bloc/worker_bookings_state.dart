@@ -6,14 +6,14 @@ class WorkerBookingsInitial extends WorkerBookingsState {}
 
 class WorkerBookingsLoading extends WorkerBookingsState {}
 
+/// The job list. [message] is a one-off toast for the last action
+/// ([isError] when it failed); the list stays on screen either way.
 class WorkerBookingsLoaded extends WorkerBookingsState {
   final List<WorkerBookingModel> bookings;
-  WorkerBookingsLoaded(this.bookings);
-}
-
-class WorkerBookingUpdated extends WorkerBookingsState {
-  final String message;
-  WorkerBookingUpdated(this.message);
+  final String? message;
+  final bool isError;
+  final int? busyId;
+  WorkerBookingsLoaded(this.bookings, {this.message, this.isError = false, this.busyId});
 }
 
 class WorkerBookingsError extends WorkerBookingsState {

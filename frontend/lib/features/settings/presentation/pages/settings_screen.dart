@@ -44,7 +44,7 @@ class SettingsScreen extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.light_mode),
                       title: const Text("Light Mode"),
-                      trailing: themeState.isDarkMode ? null : const Icon(Icons.check, color: Colors.teal),
+                      trailing: themeState.isDarkMode ? null : Icon(Icons.check_rounded, color: Theme.of(context).colorScheme.primary),
                       onTap: () {
                         if (themeState.isDarkMode) {
                           context.read<ThemeBloc>().add(SetLightTheme());
@@ -54,7 +54,7 @@ class SettingsScreen extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.dark_mode),
                       title: const Text("Dark Mode"),
-                      trailing: themeState.isDarkMode ? const Icon(Icons.check, color: Colors.teal) : null,
+                      trailing: themeState.isDarkMode ? Icon(Icons.check_rounded, color: Theme.of(context).colorScheme.primary) : null,
                       onTap: () {
                         if (!themeState.isDarkMode) {
                           context.read<ThemeBloc>().add(SetDarkTheme());

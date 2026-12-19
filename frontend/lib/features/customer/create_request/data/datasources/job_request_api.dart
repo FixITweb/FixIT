@@ -28,4 +28,8 @@ class JobRequestApi {
     final response = await client.get('requests/');
     return response.data as List<dynamic>;
   }
+
+  Future<void> deleteJobRequest(int id) async {
+    await client.delete('requests/$id/');
+  }
 }
