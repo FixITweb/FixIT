@@ -256,7 +256,7 @@ export default function Landing() {
       {/* Technicians */}
       <section id="technicians" className="scroll-mt-20 py-20 sm:py-28">
         <div className="mx-auto max-w-6xl px-5">
-          <div className="relative overflow-hidden rounded-[2rem] bg-[#0e2a2b] p-8 text-white sm:p-14">
+          <div className="relative overflow-hidden rounded-[2rem] hero-surface p-8 text-white sm:p-14">
             <div className="pointer-events-none absolute -top-24 -right-24 size-96 rounded-full bg-teal-500/30 blur-3xl" />
             <div className="pointer-events-none absolute -bottom-32 left-10 size-80 rounded-full bg-emerald-400/15 blur-3xl" />
             <div className="relative grid items-center gap-10 lg:grid-cols-2">

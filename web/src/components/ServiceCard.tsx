@@ -33,7 +33,7 @@ export function ServiceCard({ service, index = 0 }: { service: Service; index?: 
           <span className="absolute top-3 left-3 rounded-full bg-black/25 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur">
             {service.category}
           </span>
-          <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-1 text-xs font-bold text-[#0e2a2b] shadow-sm">
+          <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-1 text-xs font-bold text-[#22262b] shadow-sm">
             <Star className="size-3.5 text-amber-500" fill="currentColor" strokeWidth={0} />
             {rating(service.rating)}
           </span>

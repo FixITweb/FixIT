@@ -83,7 +83,7 @@ export default function Explore() {
   return (
     <div>
       {/* Hero search */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#0e2a2b] px-5 py-8 text-white sm:px-10 sm:py-12">
+      <section className="relative overflow-hidden rounded-3xl hero-surface px-5 py-8 text-white sm:px-10 sm:py-12">
         <div className="pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-teal-500/35 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-emerald-400/15 blur-3xl" />
         <div className="relative">

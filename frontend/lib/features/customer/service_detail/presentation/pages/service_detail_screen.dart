@@ -147,7 +147,7 @@ class ServiceDetailView extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [Color(0xFF0E2A2B), Color(0xFF0F766E)],
+                        colors: [Color(0xFF474D55), Color(0xFF0F766E)],
                       ),
                       borderRadius: BorderRadius.only(
                         bottomLeft: Radius.circular(32),

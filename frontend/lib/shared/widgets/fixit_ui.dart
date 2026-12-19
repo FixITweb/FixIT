@@ -263,7 +263,7 @@ class HeroPanel extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF0E2A2B), Color(0xFF0B3B38)],
+            colors: [FixColors.heroFrom, FixColors.heroTo],
           ),
         ),
         child: Stack(

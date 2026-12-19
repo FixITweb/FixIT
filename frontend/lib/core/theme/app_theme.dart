@@ -7,28 +7,30 @@ class FixColors {
   static const brand = Color(0xFF0F766E);
   static const brandBright = Color(0xFF14B8A6);
   static const brandDarkMode = Color(0xFF2DD4BF);
-  static const ink = Color(0xFF0E2A2B); // deep teal-black: hero panels, headers
+  static const ink = Color(0xFF474D55); // slate gray: hero panels, header bars
+  static const heroFrom = Color(0xFF5A616B);
+  static const heroTo = Color(0xFF3F454D);
   static const accent = Color(0xFFF59E0B); // stars, highlights
 
   // Light
-  static const bg = Color(0xFFF4F7F6);
+  static const bg = Color(0xFFF3F4F6);
   static const surface = Colors.white;
-  static const surface2 = Color(0xFFEEF4F2);
-  static const surface3 = Color(0xFFE2ECE9);
-  static const text = Color(0xFF0E2A2B);
-  static const muted = Color(0xFF5B7370);
-  static const line = Color(0xFFDDE8E5);
+  static const surface2 = Color(0xFFF0F1F3);
+  static const surface3 = Color(0xFFE4E6E9);
+  static const text = Color(0xFF22262B);
+  static const muted = Color(0xFF5F6670);
+  static const line = Color(0xFFDFE2E6);
   static const brandSoft = Color(0xFFCCFBF1);
 
   // Dark
-  static const bgDark = Color(0xFF0A1414);
-  static const surfaceDark = Color(0xFF111E1E);
-  static const surface2Dark = Color(0xFF172726);
-  static const surface3Dark = Color(0xFF1F3331);
-  static const textDark = Color(0xFFE6F2F0);
-  static const mutedDark = Color(0xFF94AEAA);
-  static const lineDark = Color(0xFF24393A);
-  static const brandSoftDark = Color(0xFF123A37);
+  static const bgDark = Color(0xFF2B2E33);
+  static const surfaceDark = Color(0xFF34383E);
+  static const surface2Dark = Color(0xFF3C4047);
+  static const surface3Dark = Color(0xFF464B52);
+  static const textDark = Color(0xFFF1F2F4);
+  static const mutedDark = Color(0xFFB5BBC3);
+  static const lineDark = Color(0xFF50555D);
+  static const brandSoftDark = Color(0xFF1F4A46);
 
   // Booking status
   static const pending = Color(0xFFF59E0B);
@@ -69,7 +71,7 @@ class AppTheme {
     surface: FixColors.surface,
     onSurface: FixColors.text,
     onSurfaceVariant: FixColors.muted,
-    outline: const Color(0xFF8AA19D),
+    outline: const Color(0xFF9AA1AA),
     outlineVariant: FixColors.line,
     surfaceContainerLowest: Colors.white,
     surfaceContainerLow: FixColors.surface2,
@@ -93,7 +95,7 @@ class AppTheme {
     surface: FixColors.surfaceDark,
     onSurface: FixColors.textDark,
     onSurfaceVariant: FixColors.mutedDark,
-    outline: const Color(0xFF5E7774),
+    outline: const Color(0xFF6B7179),
     outlineVariant: FixColors.lineDark,
     surfaceContainerLowest: FixColors.bgDark,
     surfaceContainerLow: FixColors.surface2Dark,

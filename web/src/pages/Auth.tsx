@@ -14,7 +14,7 @@ import { Button, Input } from '../components/ui/primitives'
 function AuthLayout({ title, subtitle, children }: { title: string; subtitle: ReactNode; children: ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <div className="relative hidden overflow-hidden bg-[#0e2a2b] p-12 text-white lg:flex lg:flex-col">
+      <div className="relative hidden overflow-hidden hero-surface p-12 text-white lg:flex lg:flex-col">
         <div className="pointer-events-none absolute -top-32 -left-32 size-[30rem] rounded-full bg-teal-500/30 blur-3xl" />
         <div className="pointer-events-none absolute -right-20 -bottom-40 size-[26rem] rounded-full bg-emerald-400/20 blur-3xl" />
         <Link to="/" className="relative">
